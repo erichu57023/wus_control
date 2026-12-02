@@ -1,6 +1,7 @@
 #include "bursting_state.h"
-#include "state_controller.h"
 #include "advertising_state.h"
+#include "state_controller.h"
+#include "setting_manager.h"
 
 /* Initialize static variables */
 nrf_timer_cc_channel_t BurstingState :: stimOffClock   = NRF_TIMER_CC_CHANNEL0; // In Timer1
@@ -13,37 +14,37 @@ nrf_ppi_channel_t BurstingState :: offHook = NRF_PPI_CHANNEL1;
 /* ---------------------------------------------------- PUBLIC ----------------------------------------------------*/
 
 // Return state name
-stateName BurstingState :: get_name(void) {
+stateName BurstingState :: getName(void) {
     return BURSTING_STATE;
 }
 
 // Set burst generator to active mode and turn on stimulation
-void BurstingState :: enter(StateController* ctrl) {
-    ctrl->set_rgbLED(0, 0, 255); // blue
+void BurstingState :: onEnter(StateController& ctrl) {
+    ctrl.set_rgbLED(0, 0, 255); // blue
     // TODO: enable/disable 25MHz clock
-    ctrl->waveGen->DisableInternalClock(false);
-    ctrl->waveGen->EnableOutput(true);
-    ctrl->burstGen->disableSleepMode();
+    ctrl.waveGen->DisableInternalClock(false);
+    ctrl.waveGen->EnableOutput(true);
+    ctrl.burstGen->disableSleepMode();
     nrf_pwm_enable(NRF_PWM0);
 
     delay(1);
-    ctrl->report_bursting(true);
+    ctrl.report_bursting(true);
     this->pulseOn();
 }
 
 // Turn off stimulation and put burst generator in standby mode
-void BurstingState :: exit(StateController* ctrl) {
+void BurstingState :: onExit(StateController& ctrl) {
     this->pulseOff();
-    ctrl->burstGen->enableSleepMode();
-    ctrl->waveGen->EnableOutput(false);
-    ctrl->waveGen->DisableInternalClock(true);
-    ctrl->report_bursting(false);
+    ctrl.burstGen->enableSleepMode();
+    ctrl.waveGen->EnableOutput(false);
+    ctrl.waveGen->DisableInternalClock(true);
+    ctrl.report_bursting(false);
     nrf_pwm_disable(NRF_PWM0);
 }
 
 // Remain in bursting state until an interrupt triggers exit
-void BurstingState :: update(StateController* ctrl) {
-    sleep_CPU();
+void BurstingState :: update(StateController& ctrl) {
+    yield();
 }
 
 // Turn on stimulation
@@ -246,7 +247,7 @@ extern "C" {
         if (nrf_timer_event_check(NRF_TIMER2, NRF_TIMER_EVENT_COMPARE0)) {
             nrf_timer_event_clear(NRF_TIMER2, NRF_TIMER_EVENT_COMPARE0);
             StateController* ctrl = &StateController::getInstance();
-            ctrl->go_to_state(IDLE_STATE);
+            ctrl->changeState(IDLE_STATE);
         }
     }
 }

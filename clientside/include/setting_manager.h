@@ -1,5 +1,4 @@
-#ifndef SETTING_MANAGER_H
-#define SETTING_MANAGER_H
+#pragma once
 
 #include <stdint.h>
 #include "TUSS4470.h"
@@ -24,13 +23,13 @@ constexpr uint8_t nrf52840_port_map[26] = {25, 24, 34,  6, 29, 27, 41, 40,  8,  
 
 class SettingManager {
     public:
-        // Singleton constructor methods
-        static SettingManager& getInstance() {
-            static SettingManager singleton;
-            return singleton;
-        }
-        SettingManager(SettingManager const& other) = delete;
-        SettingManager& operator = (const SettingManager& other) = delete;
+        // Default constructor/destructor
+        SettingManager();
+        ~SettingManager() = default;
+        SettingManager(const SettingManager&)               = delete; // copy construction
+        SettingManager& operator=(const SettingManager&)    = delete; // copy assignment
+        SettingManager(SettingManager&&)                    = delete; // move construction
+        SettingManager& operator=(SettingManager&&)         = delete; // move assignment
 
         // Constant instance variables
         static const uint8_t       cs_tuss4470      = CS_TUSS4470;
@@ -55,10 +54,4 @@ class SettingManager {
 
         static volatile mutableSetting repgmKey;
         static volatile uint32_t       repgmVal;
-    
-    private:
-        // Constructor
-        SettingManager(void);
 };
-
-#endif

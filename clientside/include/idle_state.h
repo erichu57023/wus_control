@@ -1,27 +1,24 @@
-#ifndef IDLE_STATE_H
-#define IDLE_STATE_H
+#pragma once
 
 #include "state.h"
 
+// Forward declarations
+class StateController;
+enum stateName : uint8_t;
+
 class IdleState: public State {
-    public:
-        // Singleton constructor methods
-        static IdleState& getInstance() {
-            static IdleState singleton;
-            return singleton;
-        }
-        IdleState(IdleState const& other) = delete;
-        IdleState& operator = (const IdleState& other) = delete;
+public:
+    // Default constructor/destructor
+    IdleState(StateController& ctrl) : State(ctrl) {};
+    ~IdleState() = default;
+    IdleState(const IdleState&)               = delete; // copy construction
+    IdleState& operator=(const IdleState&)    = delete; // copy assignment
+    IdleState(IdleState&&)                    = delete; // move construction
+    IdleState& operator=(IdleState&&)         = delete; // move assignment
 
-        // Methods
-        stateName get_name(void);
-        void enter(StateController* ctrl);
-        void exit(StateController* ctrl);
-        void update(StateController* ctrl);
-
-    private:
-        // Constructor
-        IdleState(void) {};
+    // Methods
+    stateName getName(void);
+    void onEnter(StateController& ctrl);
+    void onExit(StateController& ctrl);
+    void update(StateController& ctrl);
 };
-
-#endif

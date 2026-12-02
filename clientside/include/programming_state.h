@@ -1,38 +1,32 @@
-#ifndef PROGRAMMING_STATE_H
-#define PROGRAMMING_STATE_H
+#pragma once
 
 #include "state.h"
 
 // Forward declarations
-class StateController; // Needed for compilation
+class StateController;
 enum stateName : uint8_t;
 
 class ProgrammingState: public State {
-    public:
-        // Singleton constructor methods
-        static ProgrammingState& getInstance() {
-            static ProgrammingState singleton;
-            return singleton;
-        }
-        ProgrammingState(ProgrammingState const& other) = delete;
-        ProgrammingState& operator = (const ProgrammingState& other) = delete;
+public:
+    // Default constructor/destructor
+    ProgrammingState(StateController& ctrl) : State(ctrl) {};
+    ~ProgrammingState() = default;
+    ProgrammingState(const ProgrammingState&)               = delete; // copy construction
+    ProgrammingState& operator=(const ProgrammingState&)    = delete; // copy assignment
+    ProgrammingState(ProgrammingState&&)                    = delete; // move construction
+    ProgrammingState& operator=(ProgrammingState&&)         = delete; // move assignment
 
-        // Methods
-        stateName get_name(void);
-        void enter(StateController* ctrl);
-        void exit(StateController* ctrl);
-        void update(StateController* ctrl);
+    // Methods
+    stateName getName(void);
+    void onEnter(StateController& ctrl);
+    void onExit(StateController& ctrl);
+    void update(StateController& ctrl);
 
-    private:
-        // Constructor
-        ProgrammingState(void) {};
+private:
+    // Instance variables
+    bool initialized = false;
 
-        // Instance variables
-        bool initialized = false;
-
-        // Methods
-        void startup_sequence(StateController* ctrl);
-        void change_setting(StateController* ctrl);
+    // Methods
+    void startup_sequence(StateController& ctrl);
+    void change_setting(StateController& ctrl);
 };
-
-#endif

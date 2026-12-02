@@ -1,16 +1,16 @@
 #include "idle_state.h"
 #include "state_controller.h"
 
-stateName IdleState :: get_name(void) {
+stateName IdleState :: getName(void) {
     return IDLE_STATE;
 }
 
-void IdleState :: enter(StateController* ctrl) {
-    ctrl->set_rgbLED(0, 255, 0); // green
+void IdleState :: onEnter(StateController& ctrl) {
+    ctrl.set_rgbLED(0, 255, 0); // green
 }
 
-void IdleState :: exit(StateController* ctrl) {}
+void IdleState :: onExit(StateController& ctrl) {}
 
-void IdleState :: update(StateController* ctrl) {
-    sleep_CPU();
+void IdleState :: update(StateController& ctrl) {
+    yield();
 }

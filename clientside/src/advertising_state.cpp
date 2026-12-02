@@ -1,35 +1,34 @@
 #include "advertising_state.h"
 #include "state_controller.h"
 
-stateName AdvertisingState :: get_name(void) {
+stateName AdvertisingState :: getName(void) {
     return ADVERTISING_STATE;
 }
 
-void AdvertisingState :: enter(StateController* ctrl) {
-    ctrl->set_rgbLED(255, 0, 0); // red
+void AdvertisingState :: onEnter(StateController& ctrl) {
+    ctrl.set_rgbLED(255, 0, 0); // red
     if (!this->initialized) {this->initialize(ctrl);}
     this->advertise(ctrl);
 }
 
-void AdvertisingState :: exit(StateController* ctrl) {
-    ctrl->bf.Advertising.stop();
+void AdvertisingState :: onExit(StateController& ctrl) {
+    ctrl.bf.Advertising.stop();
 }
 
-void AdvertisingState :: update(StateController* ctrl) {
+void AdvertisingState :: update(StateController& ctrl) {
     Serial.println(NRF_QSPI->STATUS, HEX);
-    sleep_CPU();
+    yield();
 }
 
-void AdvertisingState :: initialize(StateController* ctrl) {
-    ctrl->bf.autoConnLed(false);
-    ctrl->bf.configPrphBandwidth(BANDWIDTH_NORMAL);
+void AdvertisingState :: initialize(StateController& ctrl) {
+    ctrl.bf.autoConnLed(false);
 
-    ctrl->bf.begin();
-    ctrl->bf.setName(DEVICE_NAME);
-    ctrl->bf.setTxPower(0);    // nrf52840 supported values: [-40,-20,-16,-12,-8,-4,0,+2,+3,+4,+5,+6,+7,+8] dBm
-
-    ctrl->bf.Periph.setConnectCallback(connect_callback);
-    ctrl->bf.Periph.setDisconnectCallback(disconnect_callback);
+    ctrl.bf.configPrphBandwidth(BANDWIDTH_NORMAL);
+    ctrl.bf.begin();
+    ctrl.bf.setName(DEVICE_NAME);
+    ctrl.bf.setTxPower(0);    // nrf52840 supported values: [-40,-20,-16,-12,-8,-4,0,+2,+3,+4,+5,+6,+7,+8] dB
+    ctrl.bf.Periph.setConnectCallback(connect_callback);
+    ctrl.bf.Periph.setDisconnectCallback(disconnect_callback);
 
     // Configure and Start Device Information Service
     this->bledis.setManufacturer("Adafruit Industries");
@@ -37,7 +36,7 @@ void AdvertisingState :: initialize(StateController* ctrl) {
     this->bledis.begin();
 
     /////////// CONSTANT SETTINGS ///////////
-    SettingManager* sets = ctrl->settings;
+    SettingManager* sets = ctrl.settings;
 
     // Configure and start a generic service for storing constant settings
     this->constSetServ = BLEService(CONST_SETTING_SRV_UUID);
@@ -61,13 +60,13 @@ void AdvertisingState :: initialize(StateController* ctrl) {
         constSet.write8(constSetVals[i]);
     }
 
-    /////////// CONSTANT SETTINGS ///////////
+    /////////// MUTABLE SETTINGS ///////////
     // Configure and start a generic service for storing constant settings
     this->mutSetServ = BLEService(MUT_SETTING_SRV_UUID);
     this->mutSetServ.begin();
 
     // Configure and start a generic service for storing small mutable (runtime) settings
-    BLECharacteristic* mutSets[] = {&ctrl->reportEnabled, &this->voltageSet, &this->pulseCountSet, &this->frequencySet, &this->timeoutSet,
+    BLECharacteristic* mutSets[] = {&ctrl.reportEnabled, &this->voltageSet, &this->pulseCountSet, &this->frequencySet, &this->timeoutSet,
                                     &this->burstPDSet, &this->stimPDSet, &this->burstDCSet, &this->stimDCSet}; 
     const uint16_t mutSetUUIDs[] = {ENABLE_UUID, VOLTAGE_UUID, PULSE_CT_UUID, FREQUENCY_UUID, TIMEOUT_UUID,
                                     BURST_PD_UUID, STIM_PD_UUID, BURST_DC_UUID, STIM_DC_UUID};
@@ -100,22 +99,22 @@ void AdvertisingState :: initialize(StateController* ctrl) {
     dcSeqChar->write((void*) sets->dc_seq_vals, sets->dc_seq_len);
 
     // Advertising packet
-    ctrl->bf.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
-    ctrl->bf.Advertising.addTxPower();
+    ctrl.bf.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
+    ctrl.bf.Advertising.addTxPower();
 
     // Include UUIDs
-    ctrl->bf.Advertising.addService(this->constSetServ, this->mutSetServ);
-    ctrl->bf.ScanResponse.addName();
+    ctrl.bf.Advertising.addService(this->constSetServ, this->mutSetServ);
+    ctrl.bf.ScanResponse.addName();
 
-    ctrl->bf.Advertising.restartOnDisconnect(0);
-    ctrl->bf.Advertising.setInterval(32, 244);    // in unit of 0.625 ms
-    ctrl->bf.Advertising.setFastTimeout(15);      // number of seconds in fast mode
+    ctrl.bf.Advertising.restartOnDisconnect(0);
+    ctrl.bf.Advertising.setInterval(32, 244);    // in unit of 0.625 ms
+    ctrl.bf.Advertising.setFastTimeout(15);      // number of seconds in fast mode
     
     this->initialized = true;
 }
 
-void AdvertisingState :: advertise(StateController* ctrl) {
-    ctrl->bf.Advertising.start(0);                // 0 = Don't stop advertising after n seconds
+void AdvertisingState :: advertise(StateController& ctrl) {
+    ctrl.bf.Advertising.start(0);                // 0 = Don't stop advertising after n seconds
 }
 
 void connect_callback(uint16_t conn_handle) {
@@ -123,7 +122,7 @@ void connect_callback(uint16_t conn_handle) {
     StateController* ctrl = &StateController::getInstance();
     ctrl->connection = conn_handle;
     ctrl->devStatus = DEVICE_OK;
-    ctrl->go_to_state(IDLE_STATE);
+    ctrl->changeState(IDLE_STATE);
 }
 
 void disconnect_callback(uint16_t conn_handle, uint8_t reason) {
@@ -132,7 +131,7 @@ void disconnect_callback(uint16_t conn_handle, uint8_t reason) {
     // Serial.println(reason, HEX); // 0x08 is a timeout
     StateController* ctrl = &StateController::getInstance();
     ctrl->devStatus = DEVICE_NO_CONNECT; 
-    ctrl->go_to_state(ADVERTISING_STATE);
+    ctrl->changeState(ADVERTISING_STATE);
 }
 
 void setting_rx_callback(uint16_t conn_handle, BLECharacteristic* chr, uint8_t* data, uint16_t len) {
@@ -150,9 +149,9 @@ void setting_rx_callback(uint16_t conn_handle, BLECharacteristic* chr, uint8_t* 
 
     if (rx_uuid == ENABLE_UUID) {
         if (rx_data) {
-            ctrl->go_to_state(BURSTING_STATE);
+            ctrl->changeState(BURSTING_STATE);
         } else {
-            ctrl->go_to_state(IDLE_STATE);
+            ctrl->changeState(IDLE_STATE);
         }
         return;
     
@@ -166,6 +165,6 @@ void setting_rx_callback(uint16_t conn_handle, BLECharacteristic* chr, uint8_t* 
         } else {
             SettingManager::repgmVal = rx_data;
         }
-        ctrl->go_to_state(PROGRAMMING_STATE);
+        ctrl->changeState(PROGRAMMING_STATE);
     }    
 }

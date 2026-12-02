@@ -21,8 +21,7 @@
  * 
  */
 
-#ifndef AD9833_H
-#define AD9833_H
+#pragma once
 
 #include <Arduino.h>
 #include <SPI.h>
@@ -126,5 +125,3 @@ private:
 	float			frequency0, frequency1, phase0, phase1;
 	Registers		activeFreq, activePhase;
 };
-
-#endif

@@ -2,9 +2,7 @@
    TUSS4470.h - Library for controlling ultrasound burst excitation with TUSS4470. Listening is not supported.
    Author: Eric Hu, 1/10/2022
 */
-
-#ifndef TUSS4470_H
-#define TUSS4470_H
+#pragma once
 
 #include <Arduino.h>
 #include <SPI.h>
@@ -90,5 +88,3 @@ class TUSS4470 {
     StandbyMode _standbyMode;
     IOMode _ioMode;
 };
-
-#endif
