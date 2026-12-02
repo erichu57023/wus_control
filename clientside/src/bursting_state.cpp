@@ -6,7 +6,7 @@
 nrf_timer_cc_channel_t BurstingState :: stimOffClock   = NRF_TIMER_CC_CHANNEL0; // In Timer1
 nrf_timer_cc_channel_t BurstingState :: stimOnClock    = NRF_TIMER_CC_CHANNEL1; // In Timer1
 nrf_timer_cc_channel_t BurstingState :: timeoutClock   = NRF_TIMER_CC_CHANNEL0; // In Timer2
-nrf_pwm_values_common_t BurstingState :: compareSeq[256];
+uint16_t BurstingState :: compareSeq[256];
 nrf_ppi_channel_t BurstingState :: onHook  = NRF_PPI_CHANNEL0;
 nrf_ppi_channel_t BurstingState :: offHook = NRF_PPI_CHANNEL1;
 
@@ -26,7 +26,7 @@ void BurstingState :: enter(StateController* ctrl) {
     ctrl->burstGen->disableSleepMode();
     nrf_pwm_enable(NRF_PWM0);
 
-    delay(10);
+    delay(1);
     ctrl->report_bursting(true);
     this->pulseOn();
 }
@@ -54,17 +54,16 @@ void BurstingState :: pulseOn(void) {
     nrf_timer_task_trigger(NRF_TIMER1, NRF_TIMER_TASK_START);   // Start stim timer
     nrf_timer_task_trigger(NRF_TIMER2, NRF_TIMER_TASK_START);   // Start timeout timer
 
-    nrf_pwm_task_trigger(NRF_PWM0, NRF_PWM_TASK_SEQSTART0);     // Trigger PWM sequence
-    nrf_gpiote_task_trigger(NRF_GPIOTE, NRF_GPIOTE_TASK_SET_0); // Turn LED on (needs to be through GPIOTE)
+    nrf_pwm_task_trigger(NRF_PWM0, NRF_PWM_TASK_SEQSTART0);     // Trigger PWM sequence (also starts LED)
 }
 
 // Turn off stimulation
 void BurstingState :: pulseOff(void) {
+    nrf_pwm_task_trigger(NRF_PWM0, NRF_PWM_TASK_STOP);          // Stop PWM sequence and LED
+
+
     nrf_timer_task_trigger(NRF_TIMER1, NRF_TIMER_TASK_STOP);    // Stop stim timer
     nrf_timer_task_trigger(NRF_TIMER2, NRF_TIMER_TASK_STOP);    // Stop timeout timer
-
-    nrf_pwm_task_trigger(NRF_PWM0, NRF_PWM_TASK_STOP);          // Stop PWM sequence
-    nrf_gpiote_task_trigger(NRF_GPIOTE, NRF_GPIOTE_TASK_CLR_0); // Turn LED off (needs to be through GPIOTE)
 }
 
 /* Initialize all settings (from ProgrammingState) only once */
@@ -77,11 +76,11 @@ void BurstingState :: initialize(void) {
     nrf_gpio_cfg_output(burstPin);      // Configure burst pin as output
     nrf_gpio_pin_set(burstPin);         // Set default pin value as high
     
-    // Set up PWM for stimulation control
+    // Set up PWM for stimulation control, with a paired LED
     program_PWM();
-    uint32_t output_pins[4] = {burstPin, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED};
+    uint32_t output_pins[4] = {burstPin, NRF_PWM_PIN_NOT_CONNECTED, LED_PIN, NRF_PWM_PIN_NOT_CONNECTED};
     nrf_pwm_pins_set(NRF_PWM0, output_pins);
-    nrf_pwm_decoder_set(NRF_PWM0, NRF_PWM_LOAD_COMMON, NRF_PWM_STEP_AUTO);
+    nrf_pwm_decoder_set(NRF_PWM0, NRF_PWM_LOAD_GROUPED, NRF_PWM_STEP_AUTO); // Grouped mode used to pair LED
     nrf_pwm_shorts_enable(NRF_PWM0, NRF_PWM_SHORT_LOOPSDONE_SEQSTART0_MASK);
     nrf_pwm_loop_set(NRF_PWM0, 0xFFFF); // Loop indefinitely
 
@@ -148,28 +147,17 @@ void BurstingState :: program_timeout_timer(void) {
 
 // Use PPI to hook events to tasks for automatic triggering. Only needs to be run once.
 void BurstingState :: program_event_hooks(void) {
-    // Initialize GPIOTE to trigger LED pin automatically
-    // Using nrf HAL instead of nrfx due to linker errors between nrfx and arduino
-    nrf_gpiote_task_configure(
-        NRF_GPIOTE,
-        0, 
-        LED_PIN,
-        NRF_GPIOTE_POLARITY_TOGGLE,
-        NRF_GPIOTE_INITIAL_VALUE_LOW
-    );
-    nrf_gpiote_task_enable(NRF_GPIOTE, 0);
-
     // When stim reaches full period, turn on PWM, LED ON
-    nrf_ppi_channel_and_fork_endpoint_setup(NRF_PPI, onHook, 
-            nrf_timer_event_address_get(NRF_TIMER1, NRF_TIMER_EVENT_COMPARE1),        // Full period
-            nrf_pwm_task_address_get(NRF_PWM0, NRF_PWM_TASK_SEQSTART0),               // Start PWM
-            nrf_gpiote_task_address_get(NRF_GPIOTE, NRF_GPIOTE_TASK_SET_0));          // LED ON
+    nrf_ppi_channel_endpoint_setup(NRF_PPI, onHook, 
+        nrf_timer_event_address_get(NRF_TIMER1, NRF_TIMER_EVENT_COMPARE1),        // Full period
+        nrf_pwm_task_address_get(NRF_PWM0, NRF_PWM_TASK_SEQSTART0)                // Start PWM + LED
+    );
 
     // When stim reaches end of duty period, turn off PWM, LED OFF
-    nrf_ppi_channel_and_fork_endpoint_setup(NRF_PPI, offHook, 
-            nrf_timer_event_address_get(NRF_TIMER1, NRF_TIMER_EVENT_COMPARE0),        // Full period
-            nrf_pwm_task_address_get(NRF_PWM0, NRF_PWM_TASK_STOP),                    // Stop PWM
-            nrf_gpiote_task_address_get(NRF_GPIOTE, NRF_GPIOTE_TASK_CLR_0));          // LED OFF
+    nrf_ppi_channel_endpoint_setup(NRF_PPI, offHook, 
+        nrf_timer_event_address_get(NRF_TIMER1, NRF_TIMER_EVENT_COMPARE0),        // Full period
+        nrf_pwm_task_address_get(NRF_PWM0, NRF_PWM_TASK_STOP)                     // Stop PWM + LED
+    );
  
     // Enable hooks
     nrf_ppi_channel_enable(NRF_PPI, onHook);
@@ -190,8 +178,10 @@ void BurstingState :: program_simple_PWM(void) {
     countTop = round(countTop);
 
     // NEEDS to be static (not stored on the stack)
-    static nrf_pwm_values_common_t compVal = round(countTop * SettingManager::burst_dc / 100.0f);
-    compVal |= 0x8000; // Set MSB to enable output inversion (active low)
+    uint16_t compVal = round(countTop * SettingManager::burst_dc / 100.0f);
+    static nrf_pwm_values_grouped_t compValGroup;
+    compValGroup.group_0 = compVal; // Set MSB to enable output inversion (active low)
+    compValGroup.group_1 = static_cast<uint16_t>(round(compVal * 0.2f)) | 0x8000;
 
     // Set PWM register values
     nrf_pwm_configure(NRF_PWM0, static_cast<nrf_pwm_clk_t>(prescaler), 
@@ -199,8 +189,8 @@ void BurstingState :: program_simple_PWM(void) {
 
     // Define a duty cycle sequence
     nrf_pwm_sequence_t seq0;
-    seq0.length = 1;
-    seq0.values.p_common = &compVal;
+    seq0.length = 2;
+    seq0.values.p_grouped = &compValGroup;
     seq0.end_delay = 0;
     seq0.repeats = 0;
 
@@ -224,9 +214,12 @@ void BurstingState :: program_arbitrary_PWM(void) {
     countTop = round(countTop);
 
     // NEEDS to be static (not stored on the stack)
+    static nrf_pwm_values_grouped_t compValGroup[256];
     for (unsigned int i = 0; i < SettingManager::dc_seq_len; i++) {
-        compareSeq[i] = round((float) SettingManager::dc_seq_vals[i] / 255.0f * countTop);
-        compareSeq[i] |= 0x8000; // Set MSB to enable output inversion (active low)
+        uint16_t compVal = round((float) SettingManager::dc_seq_vals[i] / 255.0f * countTop);
+        compValGroup[i].group_0 = compVal; // Set MSB to enable output inversion (active low)
+        compValGroup[i].group_1 = static_cast<uint16_t>(round(compVal * 0.2f)) | 0x8000;
+        
     } 
     uint32_t off_time_loops = round(SettingManager::dc_seq_len * (100.0f / SettingManager::burst_dc - 1.0f));
     
@@ -236,8 +229,8 @@ void BurstingState :: program_arbitrary_PWM(void) {
     
     // Define a duty cycle sequence
     nrf_pwm_sequence_t seq0;
-    seq0.length = SettingManager::dc_seq_len;
-    seq0.values.p_common = compareSeq;
+    seq0.length = SettingManager::dc_seq_len * 2;
+    seq0.values.p_grouped = compValGroup;
     seq0.end_delay = off_time_loops;    // For this to work, the final value in the sequence must be 0.
     seq0.repeats = 0;
 

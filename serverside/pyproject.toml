@@ -3,7 +3,7 @@ requires = ["setuptools >= 64"]
 build_backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["constants", "wus_server"] 
+py-modules = ["constants", "wus_server", "wus_server_gui"] 
 
 [project]
 name = "wus_server"
@@ -16,5 +16,9 @@ authors = [{name = "Eric Hu", email = "erichu57023@gmail.com"}]
 
 dependencies = [
     "bleak",
-    "bleak-retry-connector"
+    "bleak-retry-connector",
+    "async_tkinter_loop"
 ]
+
+[project.gui-scripts]
+wus_server_gui = "wus_server_gui:main"

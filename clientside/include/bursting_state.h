@@ -6,7 +6,7 @@
 #include <nrfx_pwm.h>
 extern "C" {
     #include <hal/nrf_timer.h>
-    #include <hal/nrf_gpiote.h>
+    // #include <hal/nrf_gpiote.h>
     #include <hal/nrf_ppi.h>
 }
 
@@ -45,7 +45,7 @@ class BurstingState: public State {
 
         // Instance variables
         static nrf_timer_cc_channel_t stimOffClock, stimOnClock, timeoutClock;
-        static nrf_pwm_values_common_t compareSeq[256];
+        static uint16_t compareSeq[256];
         static nrf_ppi_channel_t onHook, offHook;
         static constexpr bool centeredPWM = 0;
         static constexpr uint32_t burstPin = nrf52840_port_map[SettingManager::cs_burst_control];

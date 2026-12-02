@@ -16,6 +16,7 @@ void AdvertisingState :: exit(StateController* ctrl) {
 }
 
 void AdvertisingState :: update(StateController* ctrl) {
+    Serial.println(NRF_QSPI->STATUS, HEX);
     sleep_CPU();
 }
 
@@ -108,7 +109,7 @@ void AdvertisingState :: initialize(StateController* ctrl) {
 
     ctrl->bf.Advertising.restartOnDisconnect(0);
     ctrl->bf.Advertising.setInterval(32, 244);    // in unit of 0.625 ms
-    ctrl->bf.Advertising.setFastTimeout(30);      // number of seconds in fast mode
+    ctrl->bf.Advertising.setFastTimeout(15);      // number of seconds in fast mode
     
     this->initialized = true;
 }
