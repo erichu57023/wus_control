@@ -3,12 +3,6 @@
 #include "state.h"
 #include <bluefruit.h>
 
-#define RD_WTNR_NOTIFY 0b00010110
-// Randomly generated UUIDs
-#define CONST_SETTING_SRV_UUID  0xE8A5
-#define MUT_SETTING_SRV_UUID    0x56F8
-#define ENABLE_UUID             0xE65F
-
 // Forward declarations
 class StateController;
 enum stateName : uint8_t;
@@ -16,7 +10,7 @@ enum stateName : uint8_t;
 class AdvertisingState: public State {
 public:
     // Default constructor/destructor
-    AdvertisingState(StateController& ctrl) : State(ctrl) {};
+    AdvertisingState() = default;
     ~AdvertisingState() = default;
     AdvertisingState(const AdvertisingState&)               = delete; // copy construction
     AdvertisingState& operator=(const AdvertisingState&)    = delete; // copy assignment
@@ -25,9 +19,9 @@ public:
     
     // Methods
     stateName getName(void);
-    void onEnter(StateController& ctrl);
-    void onExit(StateController& ctrl);
-    void update(StateController& ctrl);
+    void onEnter(StateController* ctrl);
+    void onExit(StateController* ctrl);
+    void update(StateController* ctrl);
 
 private:
     // Instance variables
@@ -42,8 +36,8 @@ private:
                         burstPDSet, stimPDSet, burstDCSet, stimDCSet, dcSeqSet;
 
     // Methods
-    void initialize(StateController& ctrl);
-    void advertise(StateController& ctrl);
+    void initialize(StateController* ctrl);
+    void advertise(StateController* ctrl);
 };
 
 void connect_callback(uint16_t conn_handle);

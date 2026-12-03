@@ -4,11 +4,15 @@
 */
 
 #include "TUSS4470.h"
+#include <SPI.h>
+#include "nrf.h"
+#include "nrf_gpio.h"
+#include "setting_manager.h"
 
 // Create a TUSS4470 object
 TUSS4470 :: TUSS4470(uint8_t CSpin) {
   // Chip select pin to enable SPI (active low)
-  _CSpin = nrf52840_port_map[CSpin];
+  _CSpin = itsybitsy_pin_to_gpio[CSpin];
   nrf_gpio_cfg_output(_CSpin);
   nrf_gpio_pin_set(_CSpin);
 

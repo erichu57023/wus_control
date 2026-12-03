@@ -5,12 +5,19 @@
  * @Last Modified time: 2026-04-08 16:36:02
  */
 
-#ifndef DEFAULT_SETTINGS_H
-#define DEFAULT_SETTINGS_H
+#pragma once
+
+#include <Arduino.h>
 
 #define DEVICE_NAME             "WUS Client"
+#define LED_PIN 6UL
 
-// Randomly generated UUIDs for each setting
+// Service-specific UUIDs
+#define CONST_SETTING_SRV_UUID  0xE8A5
+#define MUT_SETTING_SRV_UUID    0x56F8
+#define ENABLE_UUID             0xE65F
+
+// Characteristic UUIDs for each setting
 #define TUSS4470_UUID           0x288B
 #define AD9833_UUID             0x98CE
 #define BURST_CTRL_UUID         0x48FA
@@ -28,9 +35,6 @@
 #define STIM_DC_UUID            0xCDE8
 #define DCSEQ_UUID              0x6F3C
 
-#define LED_PIN 6UL
-
-#include <Arduino.h>
 
 /* ------------ POWER OPTIONS ------------ */
 
@@ -87,6 +91,3 @@ constexpr uint8_t   DC_SEQ_VALS[32] = {  10,  37,  79, 128, 176, 218, 245, 255,
                                         255, 255, 255, 255, 255, 255, 255, 255, 
                                         255, 255, 255, 255, 255, 255, 255, 255, 
                                         245, 218, 176, 128,  79,  37,  10,   0  };
-
-
-#endif

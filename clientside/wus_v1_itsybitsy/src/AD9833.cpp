@@ -31,7 +31,7 @@
 AD9833 :: AD9833 ( uint8_t FNCpin, uint32_t referenceFrequency ) {
 	// Pin used to enable SPI communication (active LOW)
 	
-	this->FNCpin = nrf52840_port_map[FNCpin];
+	this->FNCpin = itsybitsy_pin_to_gpio[FNCpin];
 	nrf_gpio_cfg_output(this->FNCpin);
 	WRITE_FNCPIN(HIGH);
 

@@ -1,11 +1,17 @@
 #pragma once
 
+#include <vector>
 #include <stdint.h>
 #include "TUSS4470.h"
 #include "DEFAULT_SETTINGS.h"
 
 #define arraysize(A) (sizeof(A)/sizeof(A[0]))
-enum mutableSetting : uint16_t {
+
+constexpr uint8_t itsybitsy_pin_to_gpio[26] = {25, 24, 34,  6, 29, 27, 41, 40,  8,  7,  // Arduino pins 0-9
+                                                5, 26, 11, 12,  4, 30, 28, 31,  2,  3,  // Arduino pins 10-19
+                                              255, 16, 14, 20, 15, 13};                 // Arduino pins 20-25
+
+enum class MutableSetting : uint16_t {
     NO_CHG = 0, 
     VOLT_CHG = VOLTAGE_UUID,
     PULSECT_CHG = PULSE_CT_UUID,
@@ -17,9 +23,21 @@ enum mutableSetting : uint16_t {
     STIMDC_CHG = STIM_DC_UUID, 
     DCSEQ_CHG = DCSEQ_UUID
 };
-constexpr uint8_t nrf52840_port_map[26] = {25, 24, 34,  6, 29, 27, 41, 40,  8,  7,  // Arduino pins 0-9
-                                            5, 26, 11, 12,  4, 30, 28, 31,  2,  3,  // Arduino pins 10-19
-                                          255, 16, 14, 20, 15, 13};                 // Arduino pins 20-25
+
+struct DCSequence {
+    uint8_t length;
+    uint8_t* arrayPtr;
+};
+
+struct SettingUpdate {
+    MutableSetting key;
+    union {
+        uint32_t valLong;
+        uint8_t valByte;
+        float valFloat;
+        DCSequence dcSeq;
+    };
+};
 
 class SettingManager {
     public:
@@ -41,17 +59,15 @@ class SettingManager {
         static const PreDriverMode pre_driver_mode  = static_cast<PreDriverMode>(PRE_DRIVER_MODE);
 
         // Mutable instance variables
-        static volatile uint8_t    voltage;
-        static volatile uint8_t    pulse_count;        
-        static volatile float      frequency;
-        static volatile uint32_t   timeout;
-        static volatile uint32_t   burst_pd;
-        static volatile uint32_t   stim_pd;
-        static volatile float      burst_dc;
-        static volatile float      stim_dc;
-        static volatile uint8_t    dc_seq_len;
-        static volatile uint8_t    dc_seq_vals[256];
+        static uint8_t    voltage;
+        static uint8_t    pulse_count;
+        static float      frequency;
+        static uint32_t   timeout;
+        static uint32_t   burst_pd;
+        static uint32_t   stim_pd;
+        static float      burst_dc;
+        static float      stim_dc;
+        static DCSequence dc_seq;
 
-        static volatile mutableSetting repgmKey;
-        static volatile uint32_t       repgmVal;
+        static SettingUpdate updateQueue;
 };

@@ -1,7 +1,7 @@
 #include "bursting_state.h"
 #include "advertising_state.h"
 #include "state_controller.h"
-#include "setting_manager.h"
+
 
 /* Initialize static variables */
 nrf_timer_cc_channel_t BurstingState :: stimOffClock   = NRF_TIMER_CC_CHANNEL0; // In Timer1
@@ -19,31 +19,31 @@ stateName BurstingState :: getName(void) {
 }
 
 // Set burst generator to active mode and turn on stimulation
-void BurstingState :: onEnter(StateController& ctrl) {
-    ctrl.set_rgbLED(0, 0, 255); // blue
+void BurstingState :: onEnter(StateController* ctrl) {
+    ctrl->set_rgbLED(0, 0, 255); // blue
     // TODO: enable/disable 25MHz clock
-    ctrl.waveGen->DisableInternalClock(false);
-    ctrl.waveGen->EnableOutput(true);
-    ctrl.burstGen->disableSleepMode();
+    ctrl->waveGen.DisableInternalClock(false);
+    ctrl->waveGen.EnableOutput(true);
+    ctrl->burstGen.disableSleepMode();
     nrf_pwm_enable(NRF_PWM0);
 
     delay(1);
-    ctrl.report_bursting(true);
-    this->pulseOn();
+    ctrl->report_bursting(true);
+    pulseOn();
 }
 
 // Turn off stimulation and put burst generator in standby mode
-void BurstingState :: onExit(StateController& ctrl) {
-    this->pulseOff();
-    ctrl.burstGen->enableSleepMode();
-    ctrl.waveGen->EnableOutput(false);
-    ctrl.waveGen->DisableInternalClock(true);
-    ctrl.report_bursting(false);
+void BurstingState :: onExit(StateController* ctrl) {
+    pulseOff();
+    ctrl->burstGen.enableSleepMode();
+    ctrl->waveGen.EnableOutput(false);
+    ctrl->waveGen.DisableInternalClock(true);
+    ctrl->report_bursting(false);
     nrf_pwm_disable(NRF_PWM0);
 }
 
 // Remain in bursting state until an interrupt triggers exit
-void BurstingState :: update(StateController& ctrl) {
+void BurstingState :: update(StateController* ctrl) {
     yield();
 }
 
@@ -103,7 +103,7 @@ void BurstingState :: initialize(void) {
 
 // Set up PWM based on whether a DC sequence is specified by the user
 void BurstingState :: program_PWM(void) {
-    if (SettingManager::dc_seq_len == 1) {
+    if (SettingManager::dc_seq.length == 1) {
         program_simple_PWM();
     } else {
         program_arbitrary_PWM();
@@ -206,7 +206,7 @@ void BurstingState :: program_simple_PWM(void) {
 void BurstingState :: program_arbitrary_PWM(void) {
     // Calculate PWM register values
     float countTop = round(16.0f * SettingManager::burst_pd * SettingManager::burst_dc / 100.0f
-                              / SettingManager::dc_seq_len / (centeredPWM + 1));
+                              / SettingManager::dc_seq.length / (centeredPWM + 1));
     uint8_t prescaler = 0;
     while (countTop > 0x7fff && prescaler < 7) { // countTop is a 15-bit register
         prescaler++;
@@ -216,13 +216,13 @@ void BurstingState :: program_arbitrary_PWM(void) {
 
     // NEEDS to be static (not stored on the stack)
     static nrf_pwm_values_grouped_t compValGroup[256];
-    for (unsigned int i = 0; i < SettingManager::dc_seq_len; i++) {
-        uint16_t compVal = round((float) SettingManager::dc_seq_vals[i] / 255.0f * countTop);
+    for (unsigned int i = 0; i < SettingManager::dc_seq.length; i++) {
+        uint16_t compVal = round((float) SettingManager::dc_seq.arrayPtr[i] / 255.0f * countTop);
         compValGroup[i].group_0 = compVal; // Set MSB to enable output inversion (active low)
         compValGroup[i].group_1 = static_cast<uint16_t>(round(compVal * 0.2f)) | 0x8000;
         
     } 
-    uint32_t off_time_loops = round(SettingManager::dc_seq_len * (100.0f / SettingManager::burst_dc - 1.0f));
+    uint32_t off_time_loops = round(SettingManager::dc_seq.length * (100.0f / SettingManager::burst_dc - 1.0f));
     
     // Set PWM register values
     nrf_pwm_configure(NRF_PWM0, static_cast<nrf_pwm_clk_t>(prescaler), 
@@ -230,7 +230,7 @@ void BurstingState :: program_arbitrary_PWM(void) {
     
     // Define a duty cycle sequence
     nrf_pwm_sequence_t seq0;
-    seq0.length = SettingManager::dc_seq_len * 2;
+    seq0.length = SettingManager::dc_seq.length * 2;
     seq0.values.p_grouped = compValGroup;
     seq0.end_delay = off_time_loops;    // For this to work, the final value in the sequence must be 0.
     seq0.repeats = 0;
@@ -246,7 +246,7 @@ extern "C" {
     void TIMER2_IRQHandler(void) {
         if (nrf_timer_event_check(NRF_TIMER2, NRF_TIMER_EVENT_COMPARE0)) {
             nrf_timer_event_clear(NRF_TIMER2, NRF_TIMER_EVENT_COMPARE0);
-            StateController* ctrl = &StateController::getInstance();
+            StateController* ctrl = StateController::getInstance();
             ctrl->changeState(IDLE_STATE);
         }
     }

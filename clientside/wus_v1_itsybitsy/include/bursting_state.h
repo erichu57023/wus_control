@@ -1,6 +1,7 @@
 #pragma once
 
 #include "state.h"
+#include "setting_manager.h"
 #include <nrfx_pwm.h>
 extern "C" {
     #include <hal/nrf_timer.h>
@@ -15,7 +16,7 @@ enum stateName : uint8_t;
 class BurstingState: public State {
 public:
     // Default constructor/destructor
-    BurstingState(StateController& ctrl) : State(ctrl) {};
+    BurstingState() = default;
     ~BurstingState() = default;
     BurstingState(const BurstingState&)               = delete; // copy construction
     BurstingState& operator=(const BurstingState&)    = delete; // copy assignment
@@ -24,9 +25,9 @@ public:
 
     // Methods
     stateName getName(void);
-    void onEnter(StateController& ctrl);
-    void onExit(StateController& ctrl);
-    void update(StateController& ctrl);
+    void onEnter(StateController* ctrl);
+    void onExit(StateController* ctrl);
+    void update(StateController* ctrl);
     
     static void pulseOn(void);
     static void pulseOff(void);
@@ -43,7 +44,7 @@ private:
     static uint16_t compareSeq[256];
     static nrf_ppi_channel_t onHook, offHook;
     static constexpr bool centeredPWM = 0;
-    static constexpr uint32_t burstPin = nrf52840_port_map[SettingManager::cs_burst_control];
+    static constexpr uint32_t burstPin = itsybitsy_pin_to_gpio[SettingManager::cs_burst_control];
 
     // Methods
     static void program_simple_PWM();

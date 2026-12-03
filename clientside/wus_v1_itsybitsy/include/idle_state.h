@@ -9,7 +9,7 @@ enum stateName : uint8_t;
 class IdleState: public State {
 public:
     // Default constructor/destructor
-    IdleState(StateController& ctrl) : State(ctrl) {};
+    IdleState() = default;
     ~IdleState() = default;
     IdleState(const IdleState&)               = delete; // copy construction
     IdleState& operator=(const IdleState&)    = delete; // copy assignment
@@ -18,7 +18,7 @@ public:
 
     // Methods
     stateName getName(void);
-    void onEnter(StateController& ctrl);
-    void onExit(StateController& ctrl);
-    void update(StateController& ctrl);
+    void onEnter(StateController* ctrl);
+    void onExit(StateController* ctrl);
+    void update(StateController* ctrl);
 };
