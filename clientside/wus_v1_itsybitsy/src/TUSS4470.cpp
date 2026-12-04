@@ -17,12 +17,12 @@ TUSS4470 :: TUSS4470(uint8_t CSpin) {
   nrf_gpio_pin_set(_CSpin);
 
   _drvVoltage = 0;
-  _drvCurrent = LOW_CURRENT;
-  _drvHiZ = HIZ_ON;
-  _standbyMode = STDBY_ON;
+  _drvCurrent = CurrentMode::LO;
+  _drvHiZ = HiZType::ON;
+  _standbyMode = StandbyMode::ON;
   _pulseCount = 0;
-  _ioMode = IO_MODE0;
-  _preDriver = PRE_DRV0;
+  _ioMode = IOMode::MODE0;
+  _preDriver = PreDriverMode::OFF;
 }
 
 // ----------------------------- General functions ----------------------------- //
@@ -31,43 +31,43 @@ void TUSS4470 :: begin() {}
 
 void TUSS4470 :: reset() {
   for (int i = 0; i < 10; i++) {
-    controlRegister(WRITE, RESET_ADDS[i], RESET_DATA[i]);
+    controlRegister(CommandType::WRITE, RESET_ADDS[i], RESET_DATA[i]);
   }
   _drvVoltage = 0;
-  _drvCurrent = LOW_CURRENT;
-  _drvHiZ = HIZ_ON;
-  _standbyMode = STDBY_ON;
+  _drvCurrent = CurrentMode::LO;
+  _drvHiZ = HiZType::ON;
+  _standbyMode = StandbyMode::ON;
   _pulseCount = 0;
-  _ioMode = IO_MODE0;
+  _ioMode = IOMode::MODE0;
 }
 
 void TUSS4470 :: disableRegulation() {
-  _drvHiZ = HIZ_ON;
+  _drvHiZ = HiZType::ON;
   updateVDRVRegister();
 }
 
 void TUSS4470 :: enableRegulation() {
-  _drvHiZ = HIZ_OFF;
+  _drvHiZ = HiZType::OFF;
   updateVDRVRegister();
 }
 
 void TUSS4470 :: disablePreDriver() {
-  _preDriver = PRE_DRV0;
+  _preDriver = PreDriverMode::OFF;
   updateBurstPulseRegister();
 }
 
 void TUSS4470 :: enablePreDriver() {
-  _preDriver = PRE_DRV1;
+  _preDriver = PreDriverMode::ON;
   updateBurstPulseRegister();
 }
 
 void TUSS4470 :: disableStandbyMode() {
-  _standbyMode = STDBY_OFF;
+  _standbyMode = StandbyMode::OFF;
   updateTOFConfigRegister();
 }
 
 void TUSS4470 :: enableStandbyMode() {
-  _standbyMode = STDBY_ON;
+  _standbyMode = StandbyMode::ON;
   updateTOFConfigRegister();
 }
 
@@ -76,11 +76,11 @@ void TUSS4470 :: disableSleepMode() {
 }
 
 void TUSS4470 :: enableSleepMode() {
-  _standbyMode = STDBY_SLEEP;
+  _standbyMode = StandbyMode::SLEEP;
   updateTOFConfigRegister();
 }
 
-void TUSS4470 :: set(uint8_t voltage, CurrentType current, IOMode mode, uint8_t pulse_count) {
+void TUSS4470 :: set(uint8_t voltage, CurrentMode current, IOMode mode, uint8_t pulse_count) {
   setVoltage(voltage);
   setCurrent(current);
   setIOMode(mode);
@@ -94,7 +94,7 @@ void TUSS4470 :: setVoltage(uint8_t volt) {
   updateVDRVRegister();
 }
 
-void TUSS4470 :: setCurrent(CurrentType curr) {
+void TUSS4470 :: setCurrent(CurrentMode curr) {
   _drvCurrent = curr;
   updateVDRVRegister();
 }
@@ -115,32 +115,32 @@ void TUSS4470 :: setPulseCount(uint8_t count) {
 
 void TUSS4470 :: updateVDRVRegister() {
   // Serial.println("VDRV");
-  uint8_t data = (_drvHiZ << 5) + (_drvCurrent << 4) + _drvVoltage;
-  controlRegister(WRITE, 0x16, data);
+  uint8_t data = (static_cast<uint8_t>(_drvHiZ) << 5) + (static_cast<uint8_t>(_drvCurrent) << 4) + _drvVoltage;
+  controlRegister(CommandType::WRITE, 0x16, data);
 }
 
 void TUSS4470 :: updateBurstPulseRegister() {
   // Serial.println("BurstPulse");
   uint8_t data = _pulseCount;
-  if (_preDriver) {data += 0x40;}
-  controlRegister(WRITE, 0x1A, data);
+  if (_preDriver == PreDriverMode::ON) {data += 0x40;}
+  controlRegister(CommandType::WRITE, 0x1A, data);
 }
 
 void TUSS4470 :: updateTOFConfigRegister() {
   // Serial.println("TOFConfig");
-  uint8_t data = _standbyMode << 6;
-  controlRegister(WRITE, 0x1B, data);
+  uint8_t data = static_cast<uint8_t>(_standbyMode) << 6;
+  controlRegister(CommandType::WRITE, 0x1B, data);
 }
 
 void TUSS4470 :: updateDevConfigRegister() {
   // Serial.println("DevConfig");
-  uint8_t data = _ioMode;
-  controlRegister(WRITE, 0x14, data);
+  uint8_t data = static_cast<uint8_t>(_ioMode);
+  controlRegister(CommandType::WRITE, 0x14, data);
 }
 
 void TUSS4470 :: controlRegister(CommandType rw, byte address, byte data) {
   address &= 0x3F;
-  uint16_t comm = rw;
+  uint16_t comm = static_cast<uint16_t>(rw);
   comm += ((uint16_t)address << 9);
   comm += data;
   if (!findParity16(comm)) {comm += 0x0100;}

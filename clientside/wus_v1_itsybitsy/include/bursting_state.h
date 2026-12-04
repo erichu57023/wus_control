@@ -5,7 +5,6 @@
 #include <nrfx_pwm.h>
 extern "C" {
     #include <hal/nrf_timer.h>
-    // #include <hal/nrf_gpiote.h>
     #include <hal/nrf_ppi.h>
 }
 

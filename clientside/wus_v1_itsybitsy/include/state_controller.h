@@ -29,7 +29,7 @@ public:
 
     // Owned instances
     SettingManager settings;
-    BLECharacteristic reportEnabled;
+    BLECharacteristic enableChar{ENABLE_UUID, RD_WTNR_NOTIFY, 1, true};
     uint16_t connection = 0;
     deviceStatus devStatus = DEVICE_NO_CONNECT;
 

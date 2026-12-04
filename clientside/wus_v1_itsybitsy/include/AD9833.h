@@ -23,11 +23,7 @@
 
 #pragma once
 
-#include <Arduino.h>
-#include <SPI.h>
-#include "nrf.h"
 #include "nrf_gpio.h"
-#include "setting_manager.h"
 
 #define WRITE_FNCPIN(Val) nrf_gpio_pin_write(FNCpin,(Val))
 

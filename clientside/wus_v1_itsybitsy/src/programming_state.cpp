@@ -45,10 +45,14 @@ void ProgrammingState :: initialize(StateController* ctrl) {
     ctrl->waveGen.ApplySignal(SQUARE_WAVE, REG0, ctrl->settings.frequency);
 
     ctrl->burstGen.begin();
-    ctrl->burstGen.set(ctrl->settings.voltage, ctrl->settings.current_mode, 
-                  ctrl->settings.io_mode, ctrl->settings.pulse_count);
-    if (ctrl->settings.regulated_mode) {ctrl->burstGen.enableRegulation();}
-    if (ctrl->settings.pre_driver_mode) {ctrl->burstGen.enablePreDriver();}
+    ctrl->burstGen.set(
+        ctrl->settings.voltage, 
+        ctrl->settings.current_mode, 
+        ctrl->settings.io_mode, 
+        ctrl->settings.pulse_count
+    );
+    if (static_cast<bool>(ctrl->settings.regulated_mode)) {ctrl->burstGen.enableRegulation();}
+    if (static_cast<bool>(ctrl->settings.pre_driver_mode)) {ctrl->burstGen.enablePreDriver();}
     ctrl->burstGen.enableStandbyMode();
 }
 
@@ -85,11 +89,6 @@ void ProgrammingState :: change_setting(StateController* ctrl) {
         case MutableSetting::TOUT_CHG:
             ctrl->settings.timeout = update.valLong;
             BurstingState::program_timeout_timer();
-            break;
-
-        case MutableSetting::VOLT_CHG:
-            ctrl->settings.voltage = update.valByte;
-            ctrl->burstGen.setVoltage(update.valByte);
             break;
 
         case MutableSetting::PULSECT_CHG:

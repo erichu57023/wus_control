@@ -1,9 +1,8 @@
 #pragma once
 
-#include <vector>
-#include <stdint.h>
 #include "TUSS4470.h"
 #include "DEFAULT_SETTINGS.h"
+#include <vector>
 
 #define arraysize(A) (sizeof(A)/sizeof(A[0]))
 
@@ -12,8 +11,7 @@ constexpr uint8_t itsybitsy_pin_to_gpio[26] = {25, 24, 34,  6, 29, 27, 41, 40,  
                                               255, 16, 14, 20, 15, 13};                 // Arduino pins 20-25
 
 enum class MutableSetting : uint16_t {
-    NO_CHG = 0, 
-    VOLT_CHG = VOLTAGE_UUID,
+    NO_CHG = 0,
     PULSECT_CHG = PULSE_CT_UUID,
     FREQ_CHG = FREQUENCY_UUID, 
     TOUT_CHG = TIMEOUT_UUID,
@@ -24,10 +22,18 @@ enum class MutableSetting : uint16_t {
     DCSEQ_CHG = DCSEQ_UUID
 };
 
-struct DCSequence {
-    uint8_t length;
-    uint8_t* arrayPtr;
-};
+class DCSequence {
+    private:
+        std::array<uint8_t, 256> _data{};
+        std::size_t _size = 0;
+
+    public:
+        bool copy_from(const uint8_t* dataPtr, const size_t len) noexcept {
+            if (len > 256) { return false; }
+            
+        }
+        
+}
 
 struct SettingUpdate {
     MutableSetting key;
@@ -50,16 +56,16 @@ class SettingManager {
         SettingManager& operator=(SettingManager&&)         = delete; // move assignment
 
         // Constant instance variables
+        static const uint8_t       voltage          = VOLTAGE;
         static const uint8_t       cs_tuss4470      = CS_TUSS4470;
         static const uint8_t       cs_ad9833        = CS_AD9833;
         static const uint8_t       cs_burst_control = CS_BURST_CONTROL;
-        static const bool          regulated_mode   = REGULATED_MODE;
-        static const IOMode        io_mode          = static_cast<IOMode>(IO_MODE);
-        static const CurrentType   current_mode     = static_cast<CurrentType>(CURRENT_MODE);      
-        static const PreDriverMode pre_driver_mode  = static_cast<PreDriverMode>(PRE_DRIVER_MODE);
+        static const RegulatedMode regulated_mode   = REGULATED_MODE;
+        static const IOMode        io_mode          = IO_MODE;
+        static const CurrentMode   current_mode     = CURRENT_MODE;      
+        static const PreDriverMode pre_driver_mode  = PRE_DRIVER_MODE;
 
         // Mutable instance variables
-        static uint8_t    voltage;
         static uint8_t    pulse_count;
         static float      frequency;
         static uint32_t   timeout;

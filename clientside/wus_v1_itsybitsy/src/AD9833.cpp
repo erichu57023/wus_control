@@ -24,6 +24,8 @@
  */
 
 #include "AD9833.h"
+#include <SPI.h>
+#include "setting_manager.h"
 
 /*
  * Create an AD9833 object

@@ -68,7 +68,7 @@ class WUS_Server:
 
         self.client = BleakClient(self.device, services=[CONST_SETTING_SRV_UUID, MUT_SETTING_SRV_UUID], pair=False, winrt={"use_cached_services": False}, **kwargs)
         await self.client.connect()
-        asyncio.sleep(2)
+        await asyncio.sleep(1)
         print(f"Connected to WUS #{self.address}")
 
     async def disconnect(self):

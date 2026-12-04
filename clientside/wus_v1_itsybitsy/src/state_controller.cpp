@@ -101,5 +101,5 @@ bool StateController :: is_connected(void) {
 
 // Write to the Bursting Enabled characteristic to indicate whether bursting is currently on or off
 void StateController :: report_bursting(bool burstOn) {
-    this->reportEnabled.write8(burstOn);
+    this->enableChar.write8(burstOn);
 }

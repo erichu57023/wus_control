@@ -2,6 +2,9 @@
 
 #include "state.h"
 #include <bluefruit.h>
+#include "DEFAULT_SETTINGS.h"
+
+#define RD_WTNR_NOTIFY 0b00010110
 
 // Forward declarations
 class StateController;
@@ -27,13 +30,25 @@ private:
     // Instance variables
     bool initialized = false;
     BLEDis bledis;
-    BLEService constSetServ;
-    BLECharacteristic csTUSS4470Set, csAD9833Set, csBurstCTRLSet, regModeSet,
-                        preDriverModeSet, currentModeSet, ioModeSet;
-    
-    BLEService mutSetServ;
-    BLECharacteristic voltageSet, pulseCountSet, frequencySet, timeoutSet, 
-                        burstPDSet, stimPDSet, burstDCSet, stimDCSet, dcSeqSet;
+    BLEService constSetServ{CONST_SETTING_SRV_UUID};
+    BLECharacteristic csTUSS4470Char    {TUSS4470_UUID,         CHR_PROPS_READ, 1, true}, 
+                      csAD9833Char      {AD9833_UUID,           CHR_PROPS_READ, 1, true},
+                      csBurstCTRLChar   {BURST_CTRL_UUID,       CHR_PROPS_READ, 1, true},
+                      regModeChar       {REGULATED_MODE_UUID,   CHR_PROPS_READ, 1, true},
+                      preDriverModeChar {PRE_DRIVER_MODE_UUID,  CHR_PROPS_READ, 1, true}, 
+                      currentModeChar   {CURRENT_MODE_UUID,     CHR_PROPS_READ, 1, true},
+                      ioModeChar        {IO_MODE_UUID,          CHR_PROPS_READ, 1, true},
+                      voltageChar       {VOLTAGE_UUID,          CHR_PROPS_READ, 1, true};
+
+    BLEService mutSetServ{MUT_SETTING_SRV_UUID};
+    BLECharacteristic pulseCountChar    {PULSE_CT_UUID,     RD_WTNR_NOTIFY, 1, true},
+                      frequencyChar     {FREQUENCY_UUID,    RD_WTNR_NOTIFY, 4, true},
+                      timeoutChar       {TIMEOUT_UUID,      RD_WTNR_NOTIFY, 4, true},
+                      burstPDChar       {BURST_PD_UUID,     RD_WTNR_NOTIFY, 4, true},
+                      stimPDChar        {STIM_PD_UUID,      RD_WTNR_NOTIFY, 4, true},
+                      burstDCChar       {BURST_DC_UUID,     RD_WTNR_NOTIFY, 4, true},
+                      stimDCChar        {STIM_DC_UUID,      RD_WTNR_NOTIFY, 4, true},
+                      dcSeqChar         {DCSEQ_UUID,        RD_WTNR_NOTIFY, 256, false};
 
     // Methods
     void initialize(StateController* ctrl);
