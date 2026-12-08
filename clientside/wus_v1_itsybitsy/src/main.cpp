@@ -1,14 +1,12 @@
 #include <Arduino.h>
-#include "state_controller.h"
+#include "state/state_controller.hpp"
 
-
-// See "DEFAULT_SETTINGS.h" for a list of valid settings
+// See "config.hpp" for a list of valid settings
 
 StateController ctrl;
 
 void setup() {
     ctrl.initialize();
-    ctrl.changeState(PROGRAMMING_STATE);
 }
 
 void loop() {

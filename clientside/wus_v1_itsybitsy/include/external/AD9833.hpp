@@ -23,7 +23,8 @@
 
 #pragma once
 
-#include "nrf_gpio.h"
+#include <nrf_gpio.h>
+#include <SPI.h>
 
 #define WRITE_FNCPIN(Val) nrf_gpio_pin_write(FNCpin,(Val))
 
@@ -50,6 +51,9 @@ typedef enum { SINE_WAVE   = 0x2000, 	TRIANGLE_WAVE    = 0x2002,
 			   SQUARE_WAVE = 0x2028, 	HALF_SQUARE_WAVE = 0x2020 } WaveformType;
 			   
 typedef enum { REG0, REG1, SAME_AS_REG0 } Registers;
+
+constexpr uint32_t AD9833_SPI_CLK_HZ = 8000000;
+
 
 class AD9833 {
 
@@ -120,4 +124,5 @@ private:
 	uint32_t		refFrequency;
 	float			frequency0, frequency1, phase0, phase1;
 	Registers		activeFreq, activePhase;
+	SPISettings 	spiSettings;
 };

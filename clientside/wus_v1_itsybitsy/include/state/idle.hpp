@@ -1,10 +1,9 @@
 #pragma once
-
-#include "state.h"
+#include "state/state.hpp"
 
 // Forward declarations
 class StateController;
-enum stateName : uint8_t;
+enum class StateName : uint8_t;
 
 class IdleState: public State {
 public:
@@ -17,8 +16,8 @@ public:
     IdleState& operator=(IdleState&&)         = delete; // move assignment
 
     // Methods
-    stateName getName(void);
-    void onEnter(StateController* ctrl);
-    void onExit(StateController* ctrl);
-    void update(StateController* ctrl);
+    StateName getName(void) override;
+    void onEnter(StateController* ctrl) override;
+    void onExit(StateController* ctrl) override;
+    void update(StateController* ctrl) override;
 };

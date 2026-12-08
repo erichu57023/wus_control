@@ -3,35 +3,33 @@
    Author: Eric Hu, 1/10/2022
 */
 
-#include "TUSS4470.h"
-#include <SPI.h>
-#include "nrf.h"
-#include "nrf_gpio.h"
-#include "setting_manager.h"
+#include "external/TUSS4470.hpp"
+#include "settings.hpp"
+#include <nrf.h>
+#include <nrf_gpio.h>
+
 
 // Create a TUSS4470 object
-TUSS4470 :: TUSS4470(uint8_t CSpin) {
-  // Chip select pin to enable SPI (active low)
-  _CSpin = itsybitsy_pin_to_gpio[CSpin];
-  nrf_gpio_cfg_output(_CSpin);
-  nrf_gpio_pin_set(_CSpin);
+TUSS4470 :: TUSS4470(uint8_t CSpin) : 
+    _CSpin(CSpin),
+    _spiSettings(TUSS4470_SPI_CLK_HZ, MSBFIRST, SPI_MODE1) {
+    nrf_gpio_cfg_output(_CSpin);
+    nrf_gpio_pin_set(_CSpin);
 
-  _drvVoltage = 0;
-  _drvCurrent = CurrentMode::LO;
-  _drvHiZ = HiZType::ON;
-  _standbyMode = StandbyMode::ON;
-  _pulseCount = 0;
-  _ioMode = IOMode::MODE0;
-  _preDriver = PreDriverMode::OFF;
+    _drvVoltage = 0;
+    _drvCurrent = CurrentMode::LO;
+    _drvHiZ = HiZType::ON;
+    _standbyMode = StandbyMode::ON;
+    _pulseCount = 0;
+    _ioMode = IOMode::MODE0;
+    _preDriver = PreDriverMode::OFF;
 }
 
 // ----------------------------- General functions ----------------------------- //
 
-void TUSS4470 :: begin() {}
-
 void TUSS4470 :: reset() {
   for (int i = 0; i < 10; i++) {
-    controlRegister(CommandType::WRITE, RESET_ADDS[i], RESET_DATA[i]);
+    controlRegister(Command::WRITE, RESET_ADDS[i], RESET_DATA[i]);
   }
   _drvVoltage = 0;
   _drvCurrent = CurrentMode::LO;
@@ -80,7 +78,7 @@ void TUSS4470 :: enableSleepMode() {
   updateTOFConfigRegister();
 }
 
-void TUSS4470 :: set(uint8_t voltage, CurrentMode current, IOMode mode, uint8_t pulse_count) {
+void TUSS4470 :: set(uint8_t voltage, CurrentMode::Type current, IOMode::Type mode, uint8_t pulse_count) {
   setVoltage(voltage);
   setCurrent(current);
   setIOMode(mode);
@@ -94,12 +92,12 @@ void TUSS4470 :: setVoltage(uint8_t volt) {
   updateVDRVRegister();
 }
 
-void TUSS4470 :: setCurrent(CurrentMode curr) {
+void TUSS4470 :: setCurrent(CurrentMode::Type curr) {
   _drvCurrent = curr;
   updateVDRVRegister();
 }
 
-void TUSS4470 :: setIOMode(IOMode mode) {
+void TUSS4470 :: setIOMode(IOMode::Type mode) {
   _ioMode = mode;
   updateDevConfigRegister();
 }
@@ -116,29 +114,29 @@ void TUSS4470 :: setPulseCount(uint8_t count) {
 void TUSS4470 :: updateVDRVRegister() {
   // Serial.println("VDRV");
   uint8_t data = (static_cast<uint8_t>(_drvHiZ) << 5) + (static_cast<uint8_t>(_drvCurrent) << 4) + _drvVoltage;
-  controlRegister(CommandType::WRITE, 0x16, data);
+  controlRegister(Command::WRITE, 0x16, data);
 }
 
 void TUSS4470 :: updateBurstPulseRegister() {
   // Serial.println("BurstPulse");
   uint8_t data = _pulseCount;
   if (_preDriver == PreDriverMode::ON) {data += 0x40;}
-  controlRegister(CommandType::WRITE, 0x1A, data);
+  controlRegister(Command::WRITE, 0x1A, data);
 }
 
 void TUSS4470 :: updateTOFConfigRegister() {
   // Serial.println("TOFConfig");
   uint8_t data = static_cast<uint8_t>(_standbyMode) << 6;
-  controlRegister(CommandType::WRITE, 0x1B, data);
+  controlRegister(Command::WRITE, 0x1B, data);
 }
 
 void TUSS4470 :: updateDevConfigRegister() {
   // Serial.println("DevConfig");
   uint8_t data = static_cast<uint8_t>(_ioMode);
-  controlRegister(CommandType::WRITE, 0x14, data);
+  controlRegister(Command::WRITE, 0x14, data);
 }
 
-void TUSS4470 :: controlRegister(CommandType rw, byte address, byte data) {
+void TUSS4470 :: controlRegister(Command::Type rw, byte address, byte data) {
   address &= 0x3F;
   uint16_t comm = static_cast<uint16_t>(rw);
   comm += ((uint16_t)address << 9);
@@ -157,13 +155,9 @@ bool TUSS4470 :: findParity16(uint16_t num) {
 }
 
 void TUSS4470 :: transferCommand(uint16_t data16) {
-  SPI.beginTransaction(SPISettings(500000, MSBFIRST, SPI_MODE1));
+  SPI.beginTransaction(this->_spiSettings);
   nrf_gpio_pin_clear(_CSpin);        // csPin LOW
   // uint16_t rec16 = SPI.transfer16(data16);
   (void) SPI.transfer16(data16);
-  nrf_gpio_pin_set(_CSpin);          // csPin HIGH 
-  
-  // Serial.println(data16, BIN);
-  // Serial.println(rec16, BIN);
-  // Serial.println();
+  nrf_gpio_pin_set(_CSpin);          // csPin HIGH
 }

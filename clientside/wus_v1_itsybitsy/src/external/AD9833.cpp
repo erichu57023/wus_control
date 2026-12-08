@@ -23,17 +23,15 @@
  * 
  */
 
-#include "AD9833.h"
-#include <SPI.h>
-#include "setting_manager.h"
+#include "external/AD9833.hpp"
+#include "settings.hpp"
 
 /*
  * Create an AD9833 object
  */
-AD9833 :: AD9833 ( uint8_t FNCpin, uint32_t referenceFrequency ) {
-	// Pin used to enable SPI communication (active LOW)
-	
-	this->FNCpin = itsybitsy_pin_to_gpio[FNCpin];
+AD9833 :: AD9833 ( uint8_t FNCpin, uint32_t referenceFrequency ) : 
+	FNCpin(FNCpin), 
+	spiSettings(AD9833_SPI_CLK_HZ, MSBFIRST, SPI_MODE2) {
 	nrf_gpio_cfg_output(this->FNCpin);
 	WRITE_FNCPIN(HIGH);
 
@@ -341,13 +339,9 @@ void AD9833 :: WriteControlRegister ( void ) {
 }
 
 void AD9833 :: WriteRegister ( uint16_t dat ) {
-	SPI.beginTransaction(SPISettings(8000000, MSBFIRST, SPI_MODE2));
+	SPI.beginTransaction(this->spiSettings);
 	WRITE_FNCPIN(LOW);		// FNCpin low to write to AD9833
 	// uint16_t rec16 = SPI.transfer16(dat);
 	(void) SPI.transfer16(dat);
 	WRITE_FNCPIN(HIGH);		// Write done
-
-	// Serial.println(dat, BIN);
-	// Serial.println(rec16, BIN);
-	// Serial.println();
 }
