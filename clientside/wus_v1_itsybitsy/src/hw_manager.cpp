@@ -1,13 +1,12 @@
 #include "hw_manager.hpp"
 #include "state/state_controller.hpp"
-extern "C" {
-    #include <nrf_power.h>
-    #include <nrf_gpio.h>
-    #include <nrf_egu.h>
-}
+#include <nrf_power.h>
+#include <nrf_gpio.h>
+#include <nrf_egu.h>
+
 
 /* Initialize all settings only once */
-void Hardware :: initialize(void) {
+RUNS_ONCE void Hardware :: initialize(void) {
     if (_initialized) { return; }
     
     // Enable dc-dc converter for power efficiency
@@ -104,7 +103,7 @@ void Hardware :: initialize(void) {
     nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOffHook1, softOffEvt, stimTimerStopTsk, timeoutTimerStopTsk);
     nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOffHook2, softOffEvt, pwmStopTask, ledOffTask);
 
-    // If timeout stops bursting: immediately stop PWM, LED OFF; interrupt will then progress to the softOffHook
+    // If timeout stops bursting: immediately stop PWM, LED OFF; interrupt will then call sonicOff()
     nrf_ppi_channel_and_fork_endpoint_setup(hookModule, timeoutHook, timeoutEvt, pwmStopTask, ledOffTask);
     
     // Place all 8 hooks into a group

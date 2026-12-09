@@ -3,7 +3,7 @@
 #include "ble_manager.hpp"
 
 // Setup initial state
-void StateController :: initialize(void) {
+RUNS_ONCE void StateController :: initialize(void) {
     Hardware::initialize();
     BLEManager::initialize();
     this->currentState->onEnter(this); // Enter the initial state

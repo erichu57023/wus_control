@@ -5,7 +5,7 @@
 #include <etl/variant.h>
 #include <etl/overload.h>
 
-void BLEManager :: initialize() {
+RUNS_ONCE void BLEManager :: initialize() {
     if (_initialized) { return; }
     
     bf.begin();
@@ -71,7 +71,7 @@ void BLEManager :: writeBurstState(bool burstState) {
 }
 
 
-void BLEManager :: addSettingChar(uint16_t uuid, const char* desc, bool isWritable) {
+RUNS_ONCE void BLEManager :: addSettingChar(uint16_t uuid, const char* desc, bool isWritable) {
     BLECharacteristic* bleChar;
     if (isWritable) {
         bleChar = &(mutChars[uuid]);

@@ -3,6 +3,9 @@
 #include "external/TUSS4470.hpp"
 #include <etl/string_view.h>
 
+// Global optimization flags
+#define RUNS_ONCE __attribute__((cold, optimize("Os")))
+
 // External clock frequency (Hz)
 inline constexpr uint32_t MASTER_CLOCK_EXT = 25000000; 
 

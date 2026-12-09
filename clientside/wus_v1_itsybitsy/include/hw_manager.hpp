@@ -1,16 +1,13 @@
 #pragma once
-#include <Arduino.h>
 #include "external/AD9833.hpp"
 #include "external/TUSS4470.hpp"
 #include "settings.hpp"
 #include "config.hpp"
 #include <Adafruit_DotStar.h>
-extern "C" {
-    #include <nrf_timer.h>
-    #include <nrf_ppi.h>
-    #include <nrf_gpiote.h>
-    #include <nrf_pwm.h>
-}
+#include <nrf_timer.h>
+#include <nrf_ppi.h>
+#include <nrf_gpiote.h>
+#include <nrf_pwm.h>
 
 // Static hardware interface
 class Hardware {
