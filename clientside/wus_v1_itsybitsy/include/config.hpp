@@ -78,7 +78,7 @@ inline constexpr size_t MAX_SEQ_LEN = 128;
 /* Default values */
 namespace Default {
     // advertised device name
-    inline constexpr etl::string_view DEVICE_NAME = "WUSv1 Client";
+    inline constexpr etl::string_view DEVICE_NAME = "WUS Client";
 
     // fundamental frequency in Hz
     inline constexpr float     FREQUENCY = 600e3;
@@ -99,10 +99,10 @@ namespace Default {
     inline constexpr uint32_t  STIM_PD = 5e6;
 
     // stimulation duty cycle percentage 0-100; must not be 0
-    inline constexpr float     STIM_DC = 10.0;
+    inline constexpr float     STIM_DC = 50.0;
 
     // arbitrary 8-bit waveform; max length 256; should end with 0; default tukey32
-    // if arraysize(DC_SEQ_VALS) = 1 (scalar), its value is ignored and waveform smoothing is disabled
+    // if length <= 1, its value is ignored and waveform smoothing is disabled
     inline constexpr uint8_t   DC_SEQ_VALS[] = {
         10,  37,  79, 128, 176, 218, 245, 255, 
         255, 255, 255, 255, 255, 255, 255, 255, 

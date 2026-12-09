@@ -7,19 +7,19 @@
 
 void BLEManager :: initialize() {
     if (_initialized) { return; }
-
+    
+    bf.begin();
     bf.autoConnLed(false);
     bf.configPrphBandwidth(BANDWIDTH_NORMAL);
-    bf.begin();
     bf.setName(Default::DEVICE_NAME.data());
     bf.setTxPower(0);    // nrf52840 supported values: [-40,-20,-16,-12,-8,-4,0,+2,+3,+4,+5,+6,+7,+8] dB
     bf.Periph.setConnectCallback(connectCallback);
     bf.Periph.setDisconnectCallback(disconnectCallback);
 
     // Device Information Service
-    // bledis.setManufacturer("Adafruit Industries");
-    // bledis.setModel("IB-nRF52840-X");
-    // bledis.begin();
+    bledis.setManufacturer("Adafruit Industries");
+    bledis.setModel("IB-nRF52840-X");
+    bledis.begin();
 
     // Start a generic service for storing constant settings
     constSetServ.setUuid(ServiceUUID::CONSTANT);

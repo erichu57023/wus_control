@@ -1,5 +1,4 @@
 #pragma once
-
 #include <bluefruit.h>
 #include <etl/unordered_map.h>
 #include <etl/vector.h>
@@ -25,7 +24,7 @@ class BLEManager {
         static inline BLEService constSetServ, mutSetServ;
         static inline etl::unordered_map<uint16_t, BLECharacteristic, 8> constChars;
         static inline etl::unordered_map<uint16_t, BLECharacteristic, 9> mutChars;
-        // static inline BLEDis bledis;
+        static inline BLEDis bledis;
 
         static void addSettingChar(uint16_t uuid, const char* desc, bool isWritable);
 

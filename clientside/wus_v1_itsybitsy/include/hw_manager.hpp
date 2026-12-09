@@ -4,9 +4,11 @@
 #include "external/TUSS4470.hpp"
 #include "settings.hpp"
 #include "config.hpp"
-#include <nrf_timer.h>
-#include <nrf_ppi.h>
 #include <Adafruit_DotStar.h>
+extern "C" {
+    #include <nrf_timer.h>
+    #include <nrf_ppi.h>
+}
 
 // Static hardware interface
 class Hardware {
@@ -33,7 +35,7 @@ public:
 private:
     // Constants
     static inline NRF_GPIOTE_Type* gpioteModule = NRF_GPIOTE;
-    static constexpr uint8_t ledTask = 0;
+    static constexpr uint8_t ledTask = 1;
 
     static inline NRF_TIMER_Type* stimTimer = NRF_TIMER1;
     static constexpr nrf_timer_cc_channel_t stimOffChannel = NRF_TIMER_CC_CHANNEL0;
@@ -51,6 +53,7 @@ private:
     static inline NRF_PPI_Type* hookModule = NRF_PPI;
     static constexpr nrf_ppi_channel_t onHook  = NRF_PPI_CHANNEL0;
     static constexpr nrf_ppi_channel_t offHook = NRF_PPI_CHANNEL1;
+    static constexpr nrf_ppi_channel_t timeoutHook = NRF_PPI_CHANNEL2;
 
     // Mutables
     static inline Adafruit_DotStar dotstar{1, DOTSTAR_SPI_MOSI, DOTSTAR_SPI_CLK, DOTSTAR_BGR};
