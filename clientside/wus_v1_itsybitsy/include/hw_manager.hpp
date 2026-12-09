@@ -8,6 +8,8 @@
 extern "C" {
     #include <nrf_timer.h>
     #include <nrf_ppi.h>
+    #include <nrf_gpiote.h>
+    #include <nrf_pwm.h>
 }
 
 // Static hardware interface
@@ -34,8 +36,11 @@ public:
     
 private:
     // Constants
+    static inline NRF_EGU_Type* softModule = NRF_EGU0;
+
     static inline NRF_GPIOTE_Type* gpioteModule = NRF_GPIOTE;
-    static constexpr uint8_t ledTask = 1;
+    static inline uint32_t ledOnTask  = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_SET_0);
+    static inline uint32_t ledOffTask = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_CLR_0);
 
     static inline NRF_TIMER_Type* stimTimer = NRF_TIMER1;
     static constexpr nrf_timer_cc_channel_t stimOffChannel = NRF_TIMER_CC_CHANNEL0;
@@ -51,9 +56,7 @@ private:
     static constexpr uint16_t polarityMask = burstPinActiveLow ? 0x0000 : 0x8000; // 0 starts period LOW, 1 starts HI
 
     static inline NRF_PPI_Type* hookModule = NRF_PPI;
-    static constexpr nrf_ppi_channel_t onHook  = NRF_PPI_CHANNEL0;
-    static constexpr nrf_ppi_channel_t offHook = NRF_PPI_CHANNEL1;
-    static constexpr nrf_ppi_channel_t timeoutHook = NRF_PPI_CHANNEL2;
+    static constexpr nrf_ppi_channel_group_t hookGroup = NRF_PPI_CHANNEL_GROUP0;
 
     // Mutables
     static inline Adafruit_DotStar dotstar{1, DOTSTAR_SPI_MOSI, DOTSTAR_SPI_CLK, DOTSTAR_BGR};

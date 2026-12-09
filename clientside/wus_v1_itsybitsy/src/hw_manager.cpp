@@ -3,8 +3,7 @@
 extern "C" {
     #include <nrf_power.h>
     #include <nrf_gpio.h>
-    #include <nrf_pwm.h>
-    #include <nrf_gpiote.h>
+    #include <nrf_egu.h>
 }
 
 /* Initialize all settings only once */
@@ -14,13 +13,13 @@ void Hardware :: initialize(void) {
     // Enable dc-dc converter for power efficiency
     nrf_power_dcdcen_set(NRF_POWER, true);
 
-    // Set up LED GPIOTE (to turn ON immediately when GPIOTE is enabled)
-    nrf_gpiote_task_configure(gpioteModule, ledTask, LED_PIN, NRF_GPIOTE_POLARITY_NONE, NRF_GPIOTE_INITIAL_VALUE_LOW);
-    nrf_gpiote_task_enable(gpioteModule, ledTask);               // Enable LED auto-control
-
     // Set up burst pin for PWM output
     nrf_gpio_cfg_output(burstPin);      // Configure burst pin as output
     nrf_gpio_pin_set(burstPin);         // Default ON
+
+    // Set up LED GPIOTE (to turn ON immediately when GPIOTE is enabled)
+    nrf_gpiote_task_configure(gpioteModule, 0, LED_PIN, NRF_GPIOTE_POLARITY_TOGGLE, NRF_GPIOTE_INITIAL_VALUE_LOW);
+    nrf_gpiote_task_enable(gpioteModule, 0);               // Enable LED auto-control
 
     // Enable DotStar LED and turn off
     dotstar.begin();
@@ -54,40 +53,62 @@ void Hardware :: initialize(void) {
     // Set up stim timers for pulse timing
     nrf_timer_mode_set(stimTimer, NRF_TIMER_MODE_TIMER);
     nrf_timer_bit_width_set(stimTimer, NRF_TIMER_BIT_WIDTH_32);
-    nrf_timer_shorts_enable(stimTimer, NRF_TIMER_SHORT_COMPARE1_CLEAR_MASK);   // Clear on full stim period
-    nrf_timer_int_disable(stimTimer, NRF_TIMER_INT_COMPARE0_MASK | NRF_TIMER_INT_COMPARE1_MASK); // Disable interrupts
+    nrf_timer_shorts_enable(stimTimer, NRF_TIMER_SHORT_COMPARE1_CLEAR_MASK);   // Loop on full stim period
     programStimTimer();
 
     // Set up timeout timer for automatic return to idle state after stimulation
     nrf_timer_mode_set(timeoutTimer, NRF_TIMER_MODE_TIMER);
     nrf_timer_bit_width_set(timeoutTimer, NRF_TIMER_BIT_WIDTH_32);
-    nrf_timer_shorts_enable(timeoutTimer, NRF_TIMER_SHORT_COMPARE0_CLEAR_MASK); // Clear on timeout
+    nrf_timer_shorts_enable(timeoutTimer, NRF_TIMER_SHORT_COMPARE0_STOP_MASK | NRF_TIMER_SHORT_COMPARE0_CLEAR_MASK); // Stop and clear on timeout
     nrf_timer_int_enable(timeoutTimer, NRF_TIMER_INT_COMPARE0_MASK); // Enable timeout interrupt
     NVIC_SetPriority(TIMER2_IRQn, 5); // Set low priority to avoid interrupt conflicts
     NVIC_EnableIRQ(TIMER2_IRQn);
     programTimeoutTimer();
 
     // Set up PPI hooks for automatic triggering of events
-    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, onHook,                      
-        nrf_timer_event_address_get(stimTimer, NRF_TIMER_EVENT_COMPARE1),    // When stim reaches full period
-        nrf_pwm_task_address_get(pwmModule, NRF_PWM_TASK_SEQSTART0),         // Start PWM
-        nrf_gpiote_set_task_get(ledTask)                                     // LED ON
-    );
-    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, offHook, 
-        nrf_timer_event_address_get(stimTimer, NRF_TIMER_EVENT_COMPARE0),    // When stim on-time is complete
-        nrf_pwm_task_address_get(pwmModule, NRF_PWM_TASK_STOP),              // Stop PWM
-        nrf_gpiote_clr_task_get(ledTask)                                     // LED OFF
-    );
-    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, timeoutHook, 
-        nrf_timer_event_address_get(timeoutTimer, NRF_TIMER_EVENT_COMPARE0), // When timeout is complete
-        nrf_pwm_task_address_get(pwmModule, NRF_PWM_TASK_STOP),              // Stop PWM
-        nrf_gpiote_clr_task_get(ledTask)                                     // LED OFF
-    );
+    nrf_ppi_channel_t pulseOnHook   = NRF_PPI_CHANNEL0;
+    nrf_ppi_channel_t pulseOffHook  = NRF_PPI_CHANNEL1;
+    nrf_ppi_channel_t softOnHook1   = NRF_PPI_CHANNEL2;
+    nrf_ppi_channel_t softOnHook2   = NRF_PPI_CHANNEL3;
+    nrf_ppi_channel_t softOnHook3   = NRF_PPI_CHANNEL4;
+    nrf_ppi_channel_t softOffHook1  = NRF_PPI_CHANNEL5;
+    nrf_ppi_channel_t softOffHook2  = NRF_PPI_CHANNEL6;
+    nrf_ppi_channel_t timeoutHook   = NRF_PPI_CHANNEL7;
     
-    // Enable hooks
-    nrf_ppi_channel_enable(hookModule, onHook);
-    nrf_ppi_channel_enable(hookModule, offHook);
-    nrf_ppi_channel_enable(hookModule, timeoutHook);
+    uint32_t softOnEvt            = nrf_egu_event_address_get(softModule, NRF_EGU_EVENT_TRIGGERED0);
+    uint32_t softOffEvt           = nrf_egu_event_address_get(softModule, NRF_EGU_EVENT_TRIGGERED1);
+    uint32_t pulseDCOverEvt       = nrf_timer_event_address_get(stimTimer, NRF_TIMER_EVENT_COMPARE0);
+    uint32_t pulseNewPrdEvt       = nrf_timer_event_address_get(stimTimer, NRF_TIMER_EVENT_COMPARE1);
+    uint32_t timeoutEvt           = nrf_timer_event_address_get(timeoutTimer, NRF_TIMER_EVENT_COMPARE0);
+    uint32_t stimTimerClearTsk    = nrf_timer_task_address_get(stimTimer, NRF_TIMER_TASK_CLEAR);
+    uint32_t stimTimerStartTsk    = nrf_timer_task_address_get(stimTimer, NRF_TIMER_TASK_START);
+    uint32_t stimTimerStopTsk     = nrf_timer_task_address_get(stimTimer, NRF_TIMER_TASK_STOP);
+    uint32_t timeoutTimerClearTsk = nrf_timer_task_address_get(timeoutTimer, NRF_TIMER_TASK_CLEAR);
+    uint32_t timeoutTimerStartTsk = nrf_timer_task_address_get(timeoutTimer, NRF_TIMER_TASK_START);
+    uint32_t timeoutTimerStopTsk  = nrf_timer_task_address_get(timeoutTimer, NRF_TIMER_TASK_STOP);
+    uint32_t pwmStartTask         = nrf_pwm_task_address_get(pwmModule, NRF_PWM_TASK_SEQSTART0);
+    uint32_t pwmStopTask          = nrf_pwm_task_address_get(pwmModule, NRF_PWM_TASK_STOP);
+
+    // When stim reaches full period: start PWM, LED ON
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, pulseOnHook, pulseNewPrdEvt, pwmStartTask, ledOnTask);                   
+
+    // When stim on-time is complete: stop PWM, LED OFF
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, pulseOffHook, pulseDCOverEvt, pwmStopTask, ledOffTask);
+
+    // If software initiates bursting: clear stim and timeout timers, start both timers, start PWM, LED ON
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOnHook1, softOnEvt, stimTimerClearTsk, timeoutTimerClearTsk);
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOnHook2, softOnEvt, stimTimerStartTsk, timeoutTimerStartTsk);
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOnHook3, softOnEvt, pwmStartTask, ledOnTask);
+
+    // If software stops bursting: stop stim and timeout timers, stop PWM, LED OFF
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOffHook1, softOffEvt, stimTimerStopTsk, timeoutTimerStopTsk);
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, softOffHook2, softOffEvt, pwmStopTask, ledOffTask);
+
+    // If timeout stops bursting: immediately stop PWM, LED OFF; interrupt will then progress to the softOffHook
+    nrf_ppi_channel_and_fork_endpoint_setup(hookModule, timeoutHook, timeoutEvt, pwmStopTask, ledOffTask);
+    
+    // Place all 8 hooks into a group
+    nrf_ppi_channels_include_in_group(hookModule, 0b11111111, hookGroup);
 
     _initialized = false;
 }
@@ -232,33 +253,35 @@ void Hardware :: programPulseCount() {
 
 // Turn on stimulation
 void Hardware :: sonicOn(void) {
-    nrf_timer_task_trigger(stimTimer, NRF_TIMER_TASK_CLEAR);     // Clear stim timer
-    nrf_timer_task_trigger(timeoutTimer, NRF_TIMER_TASK_CLEAR);  // Clear timeout timer
-
-    waveGen.DisableInternalClock(false);                         // Enable wave generator clock
-    waveGen.EnableOutput(true);                                  // Turn on wave generator
-    burstGen.disableSleepMode();                                 // Turn on burst generator
-    nrf_pwm_enable(pwmModule);                                   // Turn on PWM module
+    waveGen.DisableInternalClock(false); // Enable wave generator clock
+    waveGen.EnableOutput(true);          // Turn on wave generator
+    burstGen.disableSleepMode();         // Turn on burst generator
+    nrf_pwm_enable(pwmModule);           // Turn on PWM module
+    nrf_ppi_group_enable(hookModule, hookGroup);     // Enable all PPI hooks
     delay(1);
 
-    nrf_timer_task_trigger(timeoutTimer, NRF_TIMER_TASK_START);  // Start timeout timer
-    nrf_timer_task_trigger(stimTimer, NRF_TIMER_TASK_START);     // Start stim timer
-    nrf_pwm_task_trigger(pwmModule, NRF_PWM_TASK_SEQSTART0);     // Trigger PWM sequence
+    constexpr nrf_egu_task_t softOnTsk = NRF_EGU_TASK_TRIGGER0;
+    nrf_egu_task_trigger(softModule, softOnTsk);
 }
 
 
 // Turn off stimulation
 void Hardware :: sonicOff(void) {
-    nrf_pwm_task_trigger(pwmModule, NRF_PWM_TASK_STOP);          // Stop PWM sequence
-    nrf_timer_task_trigger(stimTimer, NRF_TIMER_TASK_STOP);      // Stop stim timer
-    nrf_timer_task_trigger(timeoutTimer, NRF_TIMER_TASK_STOP);   // Stop timeout timer
-    // nrf_gpiote_task_disable(gpioteModule, ledTask);              // Disable LED auto-control
+    constexpr nrf_egu_task_t softOffTsk = NRF_EGU_TASK_TRIGGER1;
+    nrf_egu_task_trigger(softModule, softOffTsk);
 
-    nrf_pwm_disable(pwmModule);                                  // Turn off PWM module
+    // Disable components for power saving
+    nrf_pwm_disable(pwmModule);          // Turn off PWM module
+    burstGen.enableSleepMode();          // Turn off burst generator
+    waveGen.EnableOutput(false);         // Turn off wave generator
+    waveGen.DisableInternalClock(true);  // Disable wave generator clock
+}
 
-    burstGen.enableSleepMode();                                  // Turn off burst generator
-    waveGen.EnableOutput(false);                                 // Turn off wave generator
-    waveGen.DisableInternalClock(true);                          // Disable wave generator clock
+
+// Set the Red LED
+void Hardware :: setRedLED(bool on) {
+
+    nrf_gpiote_task_trigger(gpioteModule, on ? NRF_GPIOTE_TASK_SET_0 : NRF_GPIOTE_TASK_CLR_0);
 }
 
 
