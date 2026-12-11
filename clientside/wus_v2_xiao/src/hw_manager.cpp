@@ -4,6 +4,8 @@
 #include <nrf_power.h>
 #include <nrf_gpio.h>
 #include <nrf_egu.h>
+#include <SPI.h>
+#include "variant.h"
 
 
 /* Initialize all settings only once, at true startup */
@@ -20,6 +22,7 @@ RUNS_ONCE void Hardware :: initialize() {
 RUNS_ONCE void Hardware :: initializeDevice() {    
     // Enable dc-dc converter for power efficiency
     nrf_power_dcdcen_set(NRF_POWER, true);
+    delay(1); // Short delay to allow externals to power up
 
     // Enable RGB LED and turn off
     nrf_gpio_cfg_output(LED_RED_GPIO);
@@ -28,11 +31,16 @@ RUNS_ONCE void Hardware :: initializeDevice() {
     setRGBLED(false, false, false);
 
     // Initialize pin directions
-    nrf_gpio_cfg_input(PWR_GOOD_GPIO, NRF_GPIO_PIN_PULLUP); // PWR_GOOD is a open-drain chip output
-    nrf_gpio_cfg_output(burstPin);      // Configure burst pin as output
-    nrf_gpio_pin_clear(burstPin);       // Default OFF
-    nrf_gpio_cfg_output(armingPin);     // Configure arming pin as output
-    nrf_gpio_pin_clear(armingPin);      // Default OFF
+    SPI.setPins(0xFF, SCK, MOSI);   // Detach MISO pin (as it is used for CS_AD9833)
+    nrf_gpio_cfg_input(PWR_GOOD_GPIO, NRF_GPIO_PIN_PULLUP); // PWR_GOOD is a open-drain chip output (#TODO: implement PWR_GOOD)
+    nrf_gpio_cfg_output(burstPin);  // Configure burst pin as output
+    nrf_gpio_pin_clear(burstPin);   // Default OFF
+    nrf_gpio_cfg_output(armingPin); // Configure arming pin as output
+    nrf_gpio_pin_clear(armingPin);  // Default OFF
+
+    // Pull up on shutdown pin to avoid unexpected triggers, and attach shutdown interrupt
+    nrf_gpio_cfg_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLUP); // Set pin as pullup input
+    (void) attachInterrupt(SHUTDOWN_PIN, Hardware::shutdown, FALLING);
 }
 
 
@@ -301,4 +309,27 @@ void Hardware :: timeoutInterrupt() {
 }
 extern "C" void TIMER2_IRQHandler() {
     Hardware::timeoutInterrupt();
+}
+
+
+// Disable the external 2MB QSPI flash when not in use
+void Hardware :: flashPowerDown() {
+    flashQSPI.begin();
+    flashQSPI.runCommand(0xB9); // Enter Deep Power-Down
+    delay(1);
+    flashQSPI.end();
+}
+
+
+// Shut down the device
+void Hardware :: shutdown() {
+    detachInterrupt(SHUTDOWN_PIN); // Remove interrupt on the pin
+    sonicOff();         // Disable bursting
+    flashPowerDown();   // Power down QSPI flash
+    
+    // Set the shutdown pin as a SENSE input to allow wakeup from deep sleep
+    nrf_gpio_cfg_sense_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLDOWN, NRF_GPIO_PIN_SENSE_HIGH);
+    
+    // Turn off chip
+    sd_power_system_off();
 }

@@ -7,6 +7,8 @@
 #include <nrf_ppi.h>
 #include <nrf_gpiote.h>
 #include <nrf_pwm.h>
+#include <Adafruit_SPIFlash.h>
+#include <flash_devices.h>
 
 // Static hardware interface
 class Hardware {
@@ -25,6 +27,7 @@ public:
     static void setRGBLED(bool rON, bool gON, bool bON);
 
     static void timeoutInterrupt(void);
+    static void shutdown(void);
     
 private:
     // Constants
@@ -68,6 +71,10 @@ private:
 
     static void programSimplePWM(void);
     static void programArbitraryPWM(void);
+
+    static inline Adafruit_FlashTransport_QSPI flashQSPI;
+    // static inline Adafruit_SPIFlash flash{&flashQSPI};
+    static void flashPowerDown(void);
 };
 
 inline void yield(void) {

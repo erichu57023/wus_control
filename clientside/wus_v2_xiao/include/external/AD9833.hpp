@@ -52,7 +52,7 @@ typedef enum { SINE_WAVE   = 0x2000, 	TRIANGLE_WAVE    = 0x2002,
 			   
 typedef enum { REG0, REG1, SAME_AS_REG0 } Registers;
 
-constexpr uint32_t AD9833_SPI_CLK_HZ = 8000000;
+constexpr uint32_t AD9833_SPI_CLK_HZ = 16000000;
 
 
 class AD9833 {

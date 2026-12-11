@@ -20,6 +20,7 @@ inline constexpr uint8_t CS_AD9833_GPIO  = PIN_TO_GPIO[2]; // GPIO id for the AD
 inline constexpr uint8_t PWR_ENABLE_GPIO = PIN_TO_GPIO[1]; // GPIO id for external component enable
 inline constexpr uint8_t PWR_GOOD_GPIO   = PIN_TO_GPIO[2]; // GPIO id for power good detection
 inline constexpr uint8_t BURST_PWM_GPIO  = PIN_TO_GPIO[6]; // GPIO id for the burst control pwm output
+inline constexpr uint8_t SHUTDOWN_PIN    = 7;              // Arduino pin # for shutdown detection pin
 inline constexpr uint8_t SHUTDOWN_GPIO   = PIN_TO_GPIO[7]; // GPIO id for shutdown detection pin
 
 // Voltage bounds for normal operation
