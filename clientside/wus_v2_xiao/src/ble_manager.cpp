@@ -1,7 +1,7 @@
 #include "ble_manager.hpp"
 #include "config.hpp"
 #include "settings.hpp"
-#include "state/state_controller.hpp"
+#include "state_controller.hpp"
 #include <etl/variant.h>
 #include <etl/overload.h>
 
@@ -91,16 +91,16 @@ RUNS_ONCE void BLEManager :: addSettingChar(uint16_t uuid, const char* desc) {
 
 void BLEManager :: connectCallback(uint16_t conn_handle) {
     _connHandle = conn_handle;
-    StateController::instance().onConnect();
+    StateController::onConnect();
 }
 
 void BLEManager :: disconnectCallback(uint16_t /*conn_handle*/, uint8_t /*reason*/) {
     _connHandle = 0;
-    StateController::instance().onDisconnect();
+    StateController::onDisconnect();
 }
 
-void BLEManager :: settingRXCallback(uint16_t conn_handle, BLECharacteristic* chr, uint8_t* data, uint16_t len) {
+void BLEManager :: settingRXCallback(uint16_t /*conn_handle*/, BLECharacteristic* chr, uint8_t* data, uint16_t len) {
     uint16_t rx_uuid;
     chr->uuid.get(&rx_uuid);    // Identify source UUID
-    StateController::instance().onSettingReceived(static_cast<MutSetUUID::Type>(rx_uuid), data, len);
+    StateController::onSettingReceived(static_cast<MutSetUUID::Type>(rx_uuid), data, len);
 }

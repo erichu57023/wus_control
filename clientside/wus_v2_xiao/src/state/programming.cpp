@@ -1,12 +1,13 @@
-#include "state/programming.hpp"
-#include "state/state_controller.hpp"
+#include "state_controller.hpp"
 #include "hw_manager.hpp"
 
 // Return state name
-StateName ProgrammingState :: getName(void) { return StateName::PROGRAMMING; }
+StateName ProgrammingState :: getName() { 
+    return StateName::PROGRAMMING; 
+}
 
 // Initialize all settings if starting up, otherwise change a particular setting as reported by AdvertisingState
-void ProgrammingState :: onEnter(StateController* /*ctrl*/) {
+void ProgrammingState :: onEnter() {
     Hardware::setRGBLED(true, true, false); // yellow
     switch (Settings::stagedUpdate) { 
         using namespace MutSetUUID;
@@ -32,8 +33,8 @@ void ProgrammingState :: onEnter(StateController* /*ctrl*/) {
     Settings::stagedUpdate = MutSetUUID::NONE;
 }
 
-void ProgrammingState :: onExit(StateController* /*ctrl*/) {}
+void ProgrammingState :: onExit() {}
 
-void ProgrammingState :: update(StateController* ctrl) {    
-    ctrl->changeState(StateName::IDLE);
+void ProgrammingState :: update() {    
+    StateController::changeState(StateName::IDLE);
 }

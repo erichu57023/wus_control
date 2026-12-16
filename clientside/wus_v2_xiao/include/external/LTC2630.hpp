@@ -16,18 +16,18 @@ public:
                 voltageOut(static_cast<bool>(rl) ? vMax/2 : 0),
                 voltageQueued(voltageOut) {};
     
-    void begin(void);
+    void begin();
     void queue(float voltage);
-    void push(void);
+    void push();
     void push(float voltage);
-    void useInternalReference(void);
-    void useExternalReference(void);
-    void powerUp(void);
-    void powerDown(void);
+    void useInternalReference();
+    void useExternalReference();
+    void powerUp();
+    void powerDown();
 
-    inline float getVoltageQueued(void) { return this->voltageQueued; }
-    inline float getVoltageOut(void) { return this->voltageOut; }
-    inline bool  isPowered(void) { return this->powered; }
+    inline float getVoltageQueued() { return this->voltageQueued; }
+    inline float getVoltageOut() { return this->voltageOut; }
+    inline bool  isPowered() { return this->powered; }
 
 private:
     const uint8_t csGPIO;

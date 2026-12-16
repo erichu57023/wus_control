@@ -1,222 +1,127 @@
-/*
- * AD9833.cpp
- * 
- * Copyright 2016 Bill Williams <wlwilliams1952@gmail.com, github/BillWilliams1952>
- *
- * Thanks to john@vwlowen.co.uk for his work on the AD9833. His web page
- * is: http://www.vwlowen.co.uk/arduino/AD9833-waveform-generator/AD9833-waveform-generator.htm
- * 
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
- * (at your option) any later version.
- * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- * 
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston,
- * MA 02110-1301, USA.
- * 
- */
+// Modified from AD9833.cpp by 
+// Bill Williams <wlwilliams1952@gmail.com, github/BillWilliams1952>
 
 #include "external/AD9833.hpp"
-#include "settings.hpp"
 
-/*
- * Create an AD9833 object
- */
-AD9833 :: AD9833 ( uint8_t FNCpin, uint32_t referenceFrequency ) : 
-	FNCpin(FNCpin), 
-	spiSettings(AD9833_SPI_CLK_HZ, MSBFIRST, SPI_MODE2) {
-	nrf_gpio_cfg_output(this->FNCpin);
-	WRITE_FNCPIN(HIGH);
-
-	/* TODO: The minimum resolution and max frequency are determined by
-	 * by referenceFrequency. We should calculate these values and use
-	 * them during setFrequency. The problem is if the user programs a
-	 * square wave at refFrequency/2, then changes the waveform to sine.
-	 * The sine wave will not have enough points?
-	 */
-	refFrequency = referenceFrequency;
-	
-	// Setup some defaults
-	DacDisabled = false;
-	IntClkDisabled = false;
-	outputEnabled = false;
-	waveForm0 = waveForm1 = SINE_WAVE;
-	frequency0 = frequency1 = 1000;		// 1 KHz sine wave to start
-	phase0 = phase1 = 0.0;				// 0 phase
-	activeFreq = REG0; activePhase = REG0;
-}
-
-/*
- * This MUST be the first command after declaring the AD9833 object
- * Start SPI and place the AD9833 in the RESET state
- */
-void AD9833 :: Begin ( void ) {
+void AD9833 :: begin() {
 	SPI.begin();
-	delay(100);
-	Reset();	// Hold in RESET until first WriteRegister command
+    nrf_gpio_cfg_output(this->csGPIO); // Configure CS pin as output
+    nrf_gpio_pin_set(this->csGPIO);    // Default HIGH
 }
 
-/*
- * Setup and apply a signal. phaseInDeg defaults to 0.0 if not supplied.
- * phaseReg defaults to value of freqReg if not supplied.
- * Note that any previous calls to EnableOut,
- * SleepMode, DisableDAC, or DisableInternalClock remain in effect.
- */
-void AD9833 :: ApplySignal ( WaveformType waveType,
-		Registers freqReg, float frequencyInHz,
-		Registers phaseReg, float phaseInDeg ) {
-	SetFrequency ( freqReg, frequencyInHz );
-	SetPhase ( phaseReg, phaseInDeg );
-	SetWaveform ( freqReg, waveType );
-	SetOutputSource ( freqReg, phaseReg );
+
+void AD9833 :: set(Waveform waveType, Register freqReg, float freqHz,
+				   Register phaseReg, float phaseDegrees) {
+	setWaveform(waveType);
+    setFrequency(freqReg, freqHz);
+	setPhase(phaseReg, phaseDegrees);
+	setOutputSource(freqReg, phaseReg);
 }
 
-/***********************************************************************
-						Control Register
-------------------------------------------------------------------------
-D15,D14(MSB)	10 = FREQ1 write, 01 = FREQ0 write,
- 				11 = PHASE write, 00 = control write
-D13	If D15,D14 = 00, 0 = individual LSB and MSB FREQ write,
- 					 1 = both LSB and MSB FREQ writes consecutively
-	If D15,D14 = 11, 0 = PHASE0 write, 1 = PHASE1 write
-D12	0 = writing LSB independently
- 	1 = writing MSB independently
-D11	0 = output FREQ0,
-	1 = output FREQ1
-D10	0 = output PHASE0
-	1 = output PHASE1
-D9	Reserved. Must be 0.
-D8	0 = RESET disabled
-	1 = RESET enabled
-D7	0 = internal clock is enabled
-	1 = internal clock is disabled
-D6	0 = onboard DAC is active for sine and triangle wave output,
- 	1 = put DAC to sleep for square wave output
-D5	0 = output depends on D1
-	1 = output is a square wave
-D4	Reserved. Must be 0.
-D3	0 = square wave of half frequency output
-	1 = square wave output
-D2	Reserved. Must be 0.
-D1	If D5 = 1, D1 = 0.
-	Otherwise 0 = sine output, 1 = triangle output
-D0	Reserved. Must be 0.
-***********************************************************************/
 
-/*
- * Hold the AD9833 in RESET state.
- * Resets internal registers to 0, which corresponds to an output of
- * midscale - digital output at 0.
- * 
- * The difference between Reset() and EnableOutput(false) is that
- * EnableOutput(false) keeps the AD9833 in the RESET state until you
- * specifically remove the RESET state using EnableOutput(true).
- * With a call to Reset(), ANY subsequent call to ANY function (other
- * than Reset itself and Set/IncrementPhase) will also remove the RESET
- * state.
- */
-void AD9833 :: Reset ( void ) {
-	WriteRegister(RESET_CMD);
+void AD9833 :: reset() {
+	transfer(RESET_CMD);
 	delay(15);
 }
- 
-/*
- *  Set the specified frequency register with the frequency (in Hz)
- */
-void AD9833 :: SetFrequency ( Registers freqReg, float frequency ) {
-	// TODO: calculate max frequency based on refFrequency.
-	// Use the calculations for sanity checks on numbers.
-	// Sanity check on frequency: Square - refFrequency / 2
-	//							  Sine/Triangle - refFrequency / 4
-	if ( frequency > 12.5e6 )	// TODO: Fix this based on refFreq
-		frequency = 12.5e6;
-	if ( frequency < 0.0 ) frequency = 0.0;
-	
-	// Save frequency for use by IncrementFrequency function
-	if ( freqReg == REG0 ) frequency0 = frequency;
-	else frequency1 = frequency;
-	
-	int32_t freqWord = (frequency * pow2_28) / (float)refFrequency;
-	int16_t upper14 = (int16_t)((freqWord & 0xFFFC000) >> 14), 
-			lower14 = (int16_t)(freqWord & 0x3FFF);
 
-	// Which frequency register are we updating?
-	uint16_t reg = freqReg == REG0 ? FREQ0_WRITE_REG : FREQ1_WRITE_REG;
-	lower14 |= reg;
-	upper14 |= reg;   
 
-	// I do not reset the registers during write. It seems to remove
-	// 'glitching' on the outputs.
-	WriteControlRegister();
-	// Control register has already been setup to accept two frequency
-	// writes, one for each 14 bit part of the 28 bit frequency word
-	WriteRegister(lower14);			// Write lower 14 bits to AD9833
-	WriteRegister(upper14);			// Write upper 14 bits to AD9833
-}
+void AD9833 :: setFrequency (Register freqReg, float freqHz) {
+	// Limit valid values to Nyquist frequency
+	float freqHalf = freqHz / 2;
+	freqHz = constrain(freqHz, 0.0, freqHalf);
 
-/*
- * Increment the specified frequency register with the frequency (in Hz)
- */
-void AD9833 :: IncrementFrequency ( Registers freqReg, float freqIncHz ) {
-	// Add/subtract a value from the current frequency programmed in
-	// freqReg by the amount given
-	float frequency = (freqReg == REG0) ? frequency0 : frequency1;
-	SetFrequency(freqReg,frequency+freqIncHz);
-}
-
-/*
- * Set the specified phase register with the phase (in degrees)
- * The output signal will be phase shifted by 2π/4096 x PHASEREG
- */
-void AD9833 :: SetPhase ( Registers phaseReg, float phaseInDeg ) {
-	// Sanity checks on input
-	phaseInDeg = fmod(phaseInDeg,360);
-	if ( phaseInDeg < 0 ) phaseInDeg += 360;
-	
-	// Phase is in float degrees ( 0.0 - 360.0 )
-	// Convert to a number 0 to 4096 where 4096 = 0 by masking
-	uint16_t phaseVal = (uint16_t)(BITS_PER_DEG * phaseInDeg) & 0x0FFF;
-	phaseVal |= PHASE_WRITE_CMD;
-	
-	// Save phase for use by IncrementPhase function
-	if ( phaseReg == REG0 )	{
-		phase0 = phaseInDeg;
-	}
-	else {
-		phase1 = phaseInDeg;
-		phaseVal |= PHASE1_WRITE_REG;
+	// Save frequency to instance
+	uint32_t* regPtr;
+	bool* divPtr;
+	uint16_t targetRegSelector;
+	if (freqReg == Register::R0) {
+		freq0 = freqHz;
+		regPtr = &this->freqReg0;
+		divPtr = &this->divEnabled0;
+		targetRegSelector = 1 << 14; 	// MSBs = 01XX
+	} else {
+		freq1 = freqHz;
+		regPtr = &this->freqReg1;
+		divPtr = &this->divEnabled1;
+		targetRegSelector = 2 << 14;	// MSBs = 10XX
 	}
 
-	WriteRegister(phaseVal);
+	// Double the sent frequency and divide by 2 to improve jitter, if possible
+	if (freqHz < freqHalf / 2) {
+		*divPtr = true;
+		freqHz *= 2;
+	} else {
+		*divPtr = false;
+	}
+
+	// Calculate frequency as a 28-bit value
+	uint16_t upper14Former = (*regPtr & 0xFFFC000) >> 14;
+	uint16_t lower14Former = *regPtr & 0x3FFF;
+	uint32_t freqWord = round(freqHz / this->refFreq * (1 << 28));
+	uint16_t upper14 = (freqWord & 0xFFFC000) >> 14;
+	uint16_t lower14 = freqWord & 0x3FFF;
+	*regPtr = freqWord; // Save frequency word to instance
+
+	// Send commands
+	bool coarse = upper14Former == upper14;
+	bool fine = lower14Former == lower14;
+	if (coarse && fine) {
+		// Set both halves of the register
+		transfer(this->ctrlReg | (1 < 13));  	// MSBs = 001X
+		transfer(lower14 |= targetRegSelector);
+		transfer(upper14 |= targetRegSelector);
+	} else if (fine) {
+		// Set lower half
+		transfer(this->ctrlReg);				// MSBs = 0000
+		transfer(lower14 |= targetRegSelector);
+	} else if (coarse) {
+		// Set upper half
+		transfer(this->ctrlReg | (1 < 12));		// MSBs = 0001
+		transfer(upper14 |= targetRegSelector);
+	}
 }
 
-/*
- * Increment the specified phase register by the phase (in degrees)
- */
-void AD9833 :: IncrementPhase ( Registers phaseReg, float phaseIncDeg ) {
-	// Add/subtract a value from the current phase programmed in
-	// phaseReg by the amount given
-	float phase = (phaseReg == REG0) ? phase0 : phase1;
-	SetPhase(phaseReg,phase + phaseIncDeg);
+
+void AD9833 :: setPhase(Register phaseReg, float phaseDegrees) {
+	// Convert phase to a valid value
+	phaseDegrees = fmod(phaseDegrees,360);
+	if (phaseDegrees < 0) {
+		phaseDegrees += 360;
+	}
+	
+	// Save phase to instance
+	uint16_t targetRegSelector;
+	uint16_t* regPtr;
+	if (phaseReg == Register::R0) {
+		phase0 = phaseDegrees;
+		targetRegSelector = (6 << 13);
+		regPtr = &this->phaseReg0;
+	} else {
+		phase1 = phaseDegrees;
+		targetRegSelector = (7 << 13);
+		regPtr = &this->phaseReg1;
+	}
+	uint16_t phase12 = round(phaseDegrees / 360 * 4096);
+	if (*regPtr == phase12) { return; }
+	*regPtr = phase12;
+
+	// Send commands
+	transfer(phase12 | targetRegSelector);  	 	// MSBs = 110 or 111
 }
 
-/*
- * Set the type of waveform that is output for a frequency register
- * SINE_WAVE, TRIANGLE_WAVE, SQUARE_WAVE, HALF_SQUARE_WAVE
- */
-void AD9833 :: SetWaveform (  Registers waveFormReg, WaveformType waveType ) {
-	// TODO: Add more error checking?
-	if ( waveFormReg == REG0 )
-		waveForm0 = waveType;
-	else
-		waveForm1 = waveType;
+void AD9833 :: setWaveform (Waveform waveType) {
+	if (this->waveType == waveType) { return; }
+	this->waveType = waveType;  
+	this->ctrlReg &= 0xFFE0;
+	switch (waveType) {
+		using enum Waveform;
+		case SINE:
+			this->control   // MSBs = 110 or 111
+		case TRIANGLE:
+
+		case SQUARE:
+
+	}
 	WriteControlRegister();
 }
 
@@ -338,10 +243,9 @@ void AD9833 :: WriteControlRegister ( void ) {
 	WriteRegister ( waveForm );
 }
 
-void AD9833 :: WriteRegister ( uint16_t dat ) {
+void AD9833 :: transfer(uint16_t data) {
 	SPI.beginTransaction(this->spiSettings);
-	WRITE_FNCPIN(LOW);		// FNCpin low to write to AD9833
-	// uint16_t rec16 = SPI.transfer16(dat);
-	(void) SPI.transfer16(dat);
-	WRITE_FNCPIN(HIGH);		// Write done
+	nrf_gpio_pin_clear(csGPIO);	// Chip select
+	(void) SPI.transfer16(data);
+	nrf_gpio_pin_set(csGPIO);	// Chip deselect
 }

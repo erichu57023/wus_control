@@ -1,15 +1,16 @@
-#include "state/idle.hpp"
-#include "state/state_controller.hpp"
+#include "state_controller.hpp"
 #include "hw_manager.hpp"
 
-StateName IdleState :: getName(void) { return StateName::IDLE; }
+StateName IdleState :: getName() { 
+    return StateName::IDLE; 
+}
 
-void IdleState :: onEnter(StateController* /*ctrl*/) {
+void IdleState :: onEnter() {
     Hardware::setRGBLED(false, true, false); // green
 }
 
-void IdleState :: onExit(StateController* /*ctrl*/) {}
+void IdleState :: onExit() {}
 
-void IdleState :: update(StateController* /*ctrl*/) {
+void IdleState :: update() {
     yield();
 }

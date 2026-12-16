@@ -28,7 +28,7 @@ inline constexpr float MIN_AMP_VOLTAGE = 2.5;
 inline constexpr float MAX_AMP_VOLTAGE = 12.0;
 
 // Feedback resistor values
-inline constexpr float R_FEEDBACK  = 80000;
+inline constexpr float R_FEEDBACK  = 75000;
 inline constexpr float R_INJECTION = 20000;
 
 // Equation to calculate FBX injection voltage from the desired rail voltage;

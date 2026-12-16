@@ -1,41 +1,14 @@
-/*
- * AD9833.h
- * 
- * Copyright 2016 Bill Williams <wlwilliams1952@gmail.com, github/BillWilliams1952>
- * 
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
- * (at your option) any later version.
- * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- * 
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston,
- * MA 02110-1301, USA.
- * 
- * 
- */
+// Modified from AD9833.h by 
+// Bill Williams <wlwilliams1952@gmail.com, github/BillWilliams1952>
 
 #pragma once
 
 #include <nrf_gpio.h>
 #include <SPI.h>
 
-#define WRITE_FNCPIN(Val) nrf_gpio_pin_write(FNCpin,(Val))
-
-#define pow2_28				268435456L	// 2^28 used in frequency word calculation
-#define BITS_PER_DEG		11.3777777777778	// 4096 / 360
+constexpr uint32_t AD9833_SPI_CLK_HZ = 16000000;
 
 #define RESET_CMD			0x0100		// Reset enabled (also CMD RESET)
-/*		Sleep mode
- * D7	1 = internal clock is disabled
- * D6	1 = put DAC to sleep
- */
 #define SLEEP_MODE			0x00C0		// Both DAC and Internal Clock
 #define DISABLE_DAC			0x0040
 #define	DISABLE_INT_CLK		0x0080
@@ -47,82 +20,64 @@
 #define PHASE1_OUTPUT_REG	0x0400		// Output is based off REG0/REG1
 #define FREQ1_OUTPUT_REG	0x0800		// ditto
 
-typedef enum { SINE_WAVE   = 0x2000, 	TRIANGLE_WAVE    = 0x2002,
-			   SQUARE_WAVE = 0x2028, 	HALF_SQUARE_WAVE = 0x2020 } WaveformType;
-			   
-typedef enum { REG0, REG1, SAME_AS_REG0 } Registers;
-
-constexpr uint32_t AD9833_SPI_CLK_HZ = 16000000;
+enum class Register : uint8_t { R0, R1 };
+enum class Waveform : uint16_t { SINE, TRIANGLE, SQUARE };
 
 
 class AD9833 {
-
 public:
+	explicit AD9833(uint8_t csGPIO, float refFreq = 25000000) :
+		csGPIO(csGPIO),
+		refFreq(refFreq) {};
 	
-	AD9833 ( uint8_t FNCpin, uint32_t referenceFrequency = 25000000UL );
+	void begin(); // Must be the first command after instantiation
 
-	// Must be the first command after creating the AD9833 object.
-	void Begin ( void );
+	void set(Waveform waveType, Register freqReg, const float freqHz,
+			 Register phaseReg = Register::R0, const float phaseDegrees = 0.0);
+	void setWaveform (Waveform waveType);
+	void setOutputSource (Register freqReg, Register phaseReg = Register::R0);
+	void setFrequency(Register freqReg, const float freqHz);
+	void setPhase(Register phaseReg, const float phaseDegrees);
 
-	// Setup and apply a signal. Note that any calls to EnableOut,
-	// SleepMode, DisableDAC, or DisableInternalClock remain in effect
-	void ApplySignal ( WaveformType waveType, Registers freqReg,
-		float frequencyInHz,
-		Registers phaseReg = SAME_AS_REG0, float phaseInDeg = 0.0 );
+	float getFrequency(Register reg);
+	float getPhase(Register reg);
 
-	// Resets internal registers to 0, which corresponds to an output of
-	// midscale - digital output at 0. See EnableOutput function
-	void Reset ( void );
+	void enableOutput();
+	void disableOutput();
 
-	// Update just the frequency in REG0 or REG1
-	void SetFrequency ( Registers freqReg, float frequency );
+	void enterSleep();
+	void exitSleep();
 
-	// Increment the selected frequency register by freqIncHz
-	void IncrementFrequency ( Registers freqReg, float freqIncHz );
+	void enableDAC();
+	void disableDAC();
 
-	// Update just the phase in REG0 or REG1
-	void SetPhase ( Registers phaseReg, float phaseInDeg );
-
-	// Increment the selected phase register by phaseIncDeg
-	void IncrementPhase ( Registers phaseReg, float phaseIncDeg );
-
-	// Set the output waveform for the selected frequency register
-	// SINE_WAVE, TRIANGLE_WAVE, SQUARE_WAVE, HALF_SQUARE_WAVE,
-	void SetWaveform ( Registers waveFormReg, WaveformType waveType );
-
-	// Output based on the contents of REG0 or REG1
-	void SetOutputSource ( Registers freqReg, Registers phaseReg = SAME_AS_REG0 );
-
-	// Turn ON / OFF output using the RESET command.
-	void EnableOutput ( bool enable );
-
-	// Enable/disable Sleep mode.  Internal clock and DAC disabled
-	void SleepMode ( bool enable );
-
-	// Enable / Disable DAC
-	void DisableDAC ( bool enable );
-
-	// Enable / Disable Internal Clock
-	void DisableInternalClock ( bool enable );
-
-	// Return actual frequency programmed in register 
-	float GetActualProgrammedFrequency ( Registers reg );
-
-	// Return actual phase programmed in register
-	float GetActualProgrammedPhase ( Registers reg );
-
-	// Return frequency resolution 
-	float GetResolution ( void );
+	void enableInternalClock();
+	void disableInternalClock();
 
 private:
+	const uint8_t csGPIO;
+	const float refFreq;
+	bool outputEnabled 	= false;
+	bool dacDisabled 	= false;
+	bool intClkDisabled = false;
+	
+	float freq0  = 1000.;
+	float freq1  = 1000.;
+	float phase0 = 0.;
+	float phase1 = 0.;
+	Waveform waveType{Waveform::SINE};
+	Register activeFreq{Register::R0};
+	Register activePhase{Register::R0};
 
-	void 			WriteRegister ( uint16_t dat );
-	void 			WriteControlRegister ( void );
-	uint16_t		waveForm0, waveForm1;
-	uint8_t			FNCpin;
-	uint8_t			outputEnabled, DacDisabled, IntClkDisabled;
-	uint32_t		refFrequency;
-	float			frequency0, frequency1, phase0, phase1;
-	Registers		activeFreq, activePhase;
-	SPISettings 	spiSettings;
+	bool divEnabled0	= false;
+	bool divEnabled1	= false;
+	uint16_t ctrlReg   = 0;
+	uint32_t freqReg0  = 0;
+	uint32_t freqReg1  = 0;
+	uint16_t phaseReg0 = 0;
+	uint16_t phaseReg1 = 0;
+
+	void reset();
+	void transfer(uint16_t data);
+	inline static SPISettings spiSettings{AD9833_SPI_CLK_HZ, MSBFIRST, SPI_MODE2};
 };

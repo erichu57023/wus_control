@@ -1,6 +1,6 @@
 #include "hw_manager.hpp"
 #include "config.hpp"
-#include "state/state_controller.hpp"
+#include "state_controller.hpp"
 #include <nrf_power.h>
 #include <nrf_gpio.h>
 #include <nrf_egu.h>
@@ -38,9 +38,21 @@ RUNS_ONCE void Hardware :: initializeDevice() {
     nrf_gpio_cfg_output(armingPin); // Configure arming pin as output
     nrf_gpio_pin_clear(armingPin);  // Default OFF
 
+    // Enable wave generator
+    waveGen.Begin();
+    waveGen.SleepMode(true);
+
+    // Enable rail feedback injector
+    railFBX.begin(); // 1.25V fb at initialization -> 7.7V rail
+
     // Pull up on shutdown pin to avoid unexpected triggers, and attach shutdown interrupt
-    nrf_gpio_cfg_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLUP); // Set pin as pullup input
-    (void) attachInterrupt(SHUTDOWN_PIN, Hardware::shutdown, FALLING);
+    nrf_gpio_cfg_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLUP); // Pullup input to avoid unexpected triggers
+    delay(1);
+    if (nrf_gpio_pin_read(SHUTDOWN_GPIO)) {
+        (void) attachInterrupt(SHUTDOWN_PIN, shutdown, FALLING); // Attach shutdown as interrupt if switch is ON
+    } else {
+        shutdown(); // Immediately shutdown if switch is OFF
+    }
 }
 
 
@@ -49,14 +61,8 @@ RUNS_ONCE void Hardware :: initializeBurstSettings() {
     nrf_gpiote_task_configure(gpioteModule, ledChannel, LED_GRN_GPIO, 
                               NRF_GPIOTE_POLARITY_TOGGLE, NRF_GPIOTE_INITIAL_VALUE_LOW);    
 
-    // Enable wave generator
-    waveGen.Begin();
-    waveGen.SleepMode(true);
     waveGen.ApplySignal(SQUARE_WAVE, REG0, Settings::frequency); // Set fundamental frequency
-
-    // Enable rail feedback injector
-    railFBX.begin(); // 1.25V fb at initialization -> 7.7V rail
-    programVoltage();
+    programVoltage(); // Set voltage
     
     // Set up PWM for PRF + DC controL
     uint32_t output_pins[4] = {burstPin, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED};
@@ -258,10 +264,12 @@ void Hardware :: programTimeoutTimer(void) {
     nrf_timer_cc_set(timeoutTimer, timeoutChannel, timeout_over);
 }
 
+
 // Program wave generator fundamental frequency
 void Hardware :: programFrequency() {
     waveGen.SetFrequency(REG0, Settings::frequency);
 }
+
 
 // Turn on stimulation
 void Hardware :: sonicOn(void) {
@@ -293,6 +301,7 @@ void Hardware :: sonicOff(void) {
     nrf_gpio_pin_clear(armingPin);       // Power down external devices 
 }
 
+
 // Set the common-anode RGB LED to the specified color
 void Hardware :: setRGBLED(bool rON, bool gON, bool bON) {
     nrf_gpio_pin_write(LED_RED_GPIO, !rON);
@@ -300,11 +309,12 @@ void Hardware :: setRGBLED(bool rON, bool gON, bool bON) {
     nrf_gpio_pin_write(LED_BLU_GPIO, !bON);
 }
 
+
 // Interrupt when the timeout timer triggers, stop bursting, return to IdleState
 void Hardware :: timeoutInterrupt() {
     if (nrf_timer_event_check(timeoutTimer, NRF_TIMER_EVENT_COMPARE0)) {
         nrf_timer_event_clear(timeoutTimer, NRF_TIMER_EVENT_COMPARE0);
-        StateController::instance().changeState(StateName::IDLE);
+        StateController::changeState(StateName::IDLE);
     }
 }
 extern "C" void TIMER2_IRQHandler() {
@@ -326,10 +336,17 @@ void Hardware :: shutdown() {
     detachInterrupt(SHUTDOWN_PIN); // Remove interrupt on the pin
     sonicOff();         // Disable bursting
     flashPowerDown();   // Power down QSPI flash
+    setRGBLED(false, false, false);
+    delay(100);
     
     // Set the shutdown pin as a SENSE input to allow wakeup from deep sleep
     nrf_gpio_cfg_sense_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLDOWN, NRF_GPIO_PIN_SENSE_HIGH);
     
     // Turn off chip
-    sd_power_system_off();
+    uint32_t err = sd_power_system_off();          // Should not return if successful
+    if (err == NRF_ERROR_SOFTDEVICE_NOT_ENABLED) { // Only returns if SoftDevice is not enabled
+        nrf_power_system_off(NRF_POWER);           // Direct hardware shutoff command
+    }
+
+    while (true) {};
 }
