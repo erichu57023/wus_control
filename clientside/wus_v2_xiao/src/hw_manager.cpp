@@ -39,8 +39,9 @@ RUNS_ONCE void Hardware :: initializeDevice() {
     nrf_gpio_pin_clear(armingPin);  // Default OFF
 
     // Enable wave generator
-    waveGen.Begin();
-    waveGen.SleepMode(true);
+    waveGen.begin();
+    waveGen.disableDAC();           // Will remain disabled permanently for square wave outputs
+    waveGen.disableInternalClock();
 
     // Enable rail feedback injector
     railFBX.begin(); // 1.25V fb at initialization -> 7.7V rail
@@ -61,8 +62,9 @@ RUNS_ONCE void Hardware :: initializeBurstSettings() {
     nrf_gpiote_task_configure(gpioteModule, ledChannel, LED_GRN_GPIO, 
                               NRF_GPIOTE_POLARITY_TOGGLE, NRF_GPIOTE_INITIAL_VALUE_LOW);    
 
-    waveGen.ApplySignal(SQUARE_WAVE, REG0, Settings::frequency); // Set fundamental frequency
-    programVoltage(); // Set voltage
+    waveGen.setFrequency(Settings::frequency * 2); // Set internal frequency to double the fundamental...
+    waveGen.setWaveform(Waveform::HALF_SQUARE);    // ... and run through a divider to improve jitter
+    programVoltage();   // Set voltage
     
     // Set up PWM for PRF + DC controL
     uint32_t output_pins[4] = {burstPin, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED, NRF_PWM_PIN_NOT_CONNECTED};
@@ -265,9 +267,9 @@ void Hardware :: programTimeoutTimer(void) {
 }
 
 
-// Program wave generator fundamental frequency
+// Program wave generator fundamental frequency (assumes frequency < MASTER_CLOCK_EXT/4)
 void Hardware :: programFrequency() {
-    waveGen.SetFrequency(REG0, Settings::frequency);
+    waveGen.setFrequency(Settings::frequency * 2); 
 }
 
 
@@ -276,8 +278,8 @@ void Hardware :: sonicOn(void) {
     nrf_gpio_pin_set(armingPin);         // Power up external devices
     nrf_gpiote_task_enable(gpioteModule, ledChannel); // Enable LED auto-control
 
-    waveGen.DisableInternalClock(false); // Enable wave generator clock
-    waveGen.EnableOutput(true);          // Turn on wave generator
+    waveGen.enableInternalClock();       // Enable wave generator clock
+    waveGen.enableOutput();              // Turn on wave generator
     nrf_pwm_enable(pwmModule);           // Turn on PWM module
     nrf_ppi_group_enable(hookModule, hookGroup); // Enable all PPI hooks
     delay(1);   // Allow time for arming
@@ -296,8 +298,8 @@ void Hardware :: sonicOff(void) {
 
     // Disable components for power saving
     nrf_pwm_disable(pwmModule);          // Turn off PWM module
-    waveGen.EnableOutput(false);         // Turn off wave generator
-    waveGen.DisableInternalClock(true);  // Disable wave generator clock
+    waveGen.disableOutput();             // Turn off wave generator
+    waveGen.disableInternalClock();      // Disable wave generator clock
     nrf_gpio_pin_clear(armingPin);       // Power down external devices 
 }
 
