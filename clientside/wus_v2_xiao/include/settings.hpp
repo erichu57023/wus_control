@@ -7,11 +7,12 @@
 #include <etl/utility.h>
 
 using DCSequence = etl::vector<uint8_t, MAX_SEQ_LEN>;
-using SettingPtr = etl::variant<etl::monostate, const uint32_t*, const float*, etl::ivector<uint8_t>*>;
+using SettingType = etl::variant<etl::monostate, bool, uint32_t, float, etl::ivector<uint8_t>*>;
 
 // Global settings store
 namespace Settings {
     // Mutable instance variables
+    inline bool     enabled   = false;
     inline float    voltage   = Default::VOLTAGE;
     inline uint32_t timeout   = Default::TIMEOUT;
     inline uint32_t burst_pd  = Default::BURST_PD;
@@ -22,22 +23,36 @@ namespace Settings {
     inline DCSequence dc_seq{std::begin(Default::DC_SEQ_VALS), std::end(Default::DC_SEQ_VALS)};
 
     // Update helpers
-    inline uint16_t stagedUpdate = MutSetUUID::NONE;
-    void updateFromBytes(uint16_t updateKey, const uint8_t* dataBytes, size_t dataLen);
-    
-    // Retrieval helpers
-    constexpr SettingPtr getSettingPtr(uint16_t uuid) {
-        using etl::as_const;
-        switch (uuid) {
-            case MutSetUUID::VOLTAGE:           return &as_const(voltage);
-            case MutSetUUID::FREQUENCY:         return &as_const(frequency);
-            case MutSetUUID::TIMEOUT:           return &as_const(timeout);
-            case MutSetUUID::BURST_PD:          return &as_const(burst_pd);
-            case MutSetUUID::BURST_DC:          return &as_const(burst_dc);
-            case MutSetUUID::STIM_PD:           return &as_const(stim_pd);
-            case MutSetUUID::STIM_DC:           return &as_const(stim_dc);
-            case MutSetUUID::DC_SEQ:            return static_cast<etl::ivector<uint8_t>*>(&dc_seq);
-            default: return etl::monostate{}; break;
+    inline uint16_t stagedUpdate = SettingUUID::NONE;
+    inline void updateFromBytes(uint16_t updateKey, const uint8_t* dataBytes, size_t dataLen) {
+        switch (updateKey) {
+            using namespace SettingUUID;
+            case VOLTAGE:   memcpy(&voltage,   dataBytes, dataLen);        break;
+            case FREQUENCY: memcpy(&frequency, dataBytes, dataLen);        break;
+            case TIMEOUT:   memcpy(&timeout,   dataBytes, dataLen);        break;
+            case BURST_PD:  memcpy(&burst_pd,  dataBytes, dataLen);        break;
+            case BURST_DC:  memcpy(&burst_dc,  dataBytes, dataLen);        break;
+            case STIM_PD:   memcpy(&stim_pd,   dataBytes, dataLen);        break;
+            case STIM_DC:   memcpy(&stim_dc,   dataBytes, dataLen);        break;
+            case DC_SEQ:    dc_seq.assign(dataBytes, dataBytes + dataLen); break;
+            default: break;
         }
-    }
+    };
+        
+    // Retrieval helper
+    inline SettingType getValueOf(uint16_t uuid) {
+        switch (uuid) {
+            using namespace SettingUUID;
+            case ENABLE:    return enabled;
+            case VOLTAGE:   return voltage;
+            case FREQUENCY: return frequency;
+            case TIMEOUT:   return timeout;
+            case BURST_PD:  return burst_pd;
+            case BURST_DC:  return burst_dc;
+            case STIM_PD:   return stim_pd;
+            case STIM_DC:   return stim_dc;
+            case DC_SEQ:    return static_cast<etl::ivector<uint8_t>*>(&dc_seq);
+            default:        return etl::monostate{};
+        }
+    };
 };

@@ -32,9 +32,9 @@ void StateController :: onDisconnect() {
 }
 
 // Called on a BLE receive event
-void StateController :: onSettingReceived(MutSetUUID::Type key, const uint8_t* data, uint16_t len) {
+void StateController :: onSettingReceived(SettingUUID::Type key, const uint8_t* data, uint16_t len) {
     // Enable or disable bursting
-    if (key == MutSetUUID::ENABLE) {
+    if (key == SettingUUID::ENABLE) {
         if (data[0]) {
             changeState(StateName::BURSTING);
         } else {

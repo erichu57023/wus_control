@@ -1,12 +1,10 @@
 #include "hw_manager.hpp"
-#include "config.hpp"
 #include "state_controller.hpp"
-#include <nrf_power.h>
-#include <nrf_gpio.h>
-#include <nrf_egu.h>
+#include "ble_manager.hpp"
+#include <hal/nrf_power.h>
+#include <hal/nrf_gpio.h>
+#include <hal/nrf_egu.h>
 #include <SPI.h>
-#include "variant.h"
-
 
 /* Initialize all settings only once, at true startup */
 RUNS_ONCE void Hardware :: initialize() {
@@ -45,12 +43,17 @@ RUNS_ONCE void Hardware :: initializeDevice() {
 
     // Enable rail feedback injector
     railFBX.begin(); // 1.25V fb at initialization -> 7.7V rail
+    railFBX.useInternalReference();
+
+    // Turn off flash to save power
+    flashPowerDown();
 
     // Pull up on shutdown pin to avoid unexpected triggers, and attach shutdown interrupt
     nrf_gpio_cfg_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLUP); // Pullup input to avoid unexpected triggers
-    delay(1);
+    delay(15);
     if (nrf_gpio_pin_read(SHUTDOWN_GPIO)) {
-        (void) attachInterrupt(SHUTDOWN_PIN, shutdown, FALLING); // Attach shutdown as interrupt if switch is ON
+        // Note: MUST use ISR_DEFERRED to schedule a deferred callback in separate FreeRTOS thread
+        (void) attachInterrupt(SHUTDOWN_PIN, shutdown, FALLING | ISR_DEFERRED); // Attach shutdown as interrupt if switch is ON
     } else {
         shutdown(); // Immediately shutdown if switch is OFF
     }
@@ -58,9 +61,9 @@ RUNS_ONCE void Hardware :: initializeDevice() {
 
 
 RUNS_ONCE void Hardware :: initializeBurstSettings() {
-    // Set up GPIOTE on green LED, default OFF
-    nrf_gpiote_task_configure(gpioteModule, ledChannel, LED_GRN_GPIO, 
-                              NRF_GPIOTE_POLARITY_TOGGLE, NRF_GPIOTE_INITIAL_VALUE_LOW);    
+    // Set up GPIOTE on red LED, default OFF
+    nrf_gpiote_task_configure(gpioteModule, ledChannel, LED_RED_GPIO, 
+                              NRF_GPIOTE_POLARITY_TOGGLE, NRF_GPIOTE_INITIAL_VALUE_HIGH);    
 
     waveGen.setFrequency(Settings::frequency * 2); // Set internal frequency to double the fundamental...
     waveGen.setWaveform(Waveform::HALF_SQUARE);    // ... and run through a divider to improve jitter
@@ -217,7 +220,8 @@ void Hardware :: programArbitraryPWM() {
 
 // Update the rail voltage, to apply immediately
 void Hardware :: programVoltage() {
-    railFBX.push(getFBXVoltage(Settings::voltage));
+    float vClamped = constrain(Settings::voltage, MIN_AMP_VOLTAGE, MAX_AMP_VOLTAGE);
+    railFBX.push(getFBXVoltage(vClamped));
 }
 
 
@@ -282,7 +286,7 @@ void Hardware :: sonicOn(void) {
     waveGen.enableOutput();              // Turn on wave generator
     nrf_pwm_enable(pwmModule);           // Turn on PWM module
     nrf_ppi_group_enable(hookModule, hookGroup); // Enable all PPI hooks
-    delay(1);   // Allow time for arming
+    delay(5);   // Allow time for arming
 
     constexpr nrf_egu_task_t softOnTsk = NRF_EGU_TASK_TRIGGER0;
     nrf_egu_task_trigger(softModule, softOnTsk); // Hardware trigger to begin bursting
@@ -328,7 +332,6 @@ extern "C" void TIMER2_IRQHandler() {
 void Hardware :: flashPowerDown() {
     flashQSPI.begin();
     flashQSPI.runCommand(0xB9); // Enter Deep Power-Down
-    delay(1);
     flashQSPI.end();
 }
 
@@ -336,13 +339,21 @@ void Hardware :: flashPowerDown() {
 // Shut down the device
 void Hardware :: shutdown() {
     detachInterrupt(SHUTDOWN_PIN); // Remove interrupt on the pin
-    sonicOff();         // Disable bursting
-    flashPowerDown();   // Power down QSPI flash
+    switch (StateController::getState()) {
+        using enum StateName;
+        case ADVERTISING:
+            BLEManager::stopAdvertisement();
+            break;
+        case BURSTING:
+            sonicOff();
+        default:
+            break;
+    }
     setRGBLED(false, false, false);
-    delay(100);
     
     // Set the shutdown pin as a SENSE input to allow wakeup from deep sleep
     nrf_gpio_cfg_sense_input(SHUTDOWN_GPIO, NRF_GPIO_PIN_PULLDOWN, NRF_GPIO_PIN_SENSE_HIGH);
+    Serial.flush();
     
     // Turn off chip
     uint32_t err = sd_power_system_off();          // Should not return if successful
@@ -350,5 +361,10 @@ void Hardware :: shutdown() {
         nrf_power_system_off(NRF_POWER);           // Direct hardware shutoff command
     }
 
-    while (true) {};
+    while (true) {
+        setRGBLED(true, false, false);
+        delay(1000);
+        setRGBLED(false, false, false);
+        delay(1000);
+    };
 }

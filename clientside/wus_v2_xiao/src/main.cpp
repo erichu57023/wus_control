@@ -5,10 +5,6 @@
 // See "include/config.hpp" for a list of valid settings
 
 void setup() {
-    // Serial.begin(115200);
-    // while (!Serial) {
-    //     delay(100);
-    // }
     StateController::initialize();
 }
 

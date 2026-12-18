@@ -16,7 +16,7 @@ inline constexpr uint8_t LED_RED_GPIO    = PIN_TO_GPIO[LED_RED];
 inline constexpr uint8_t LED_GRN_GPIO    = PIN_TO_GPIO[LED_GREEN];
 inline constexpr uint8_t LED_BLU_GPIO    = PIN_TO_GPIO[LED_BLUE];
 inline constexpr uint8_t CS_FBX_GPIO     = PIN_TO_GPIO[0]; // GPIO id for the current-injector DAC chip select
-inline constexpr uint8_t CS_AD9833_GPIO  = PIN_TO_GPIO[2]; // GPIO id for the AD9833 chip select
+inline constexpr uint8_t CS_AD9833_GPIO  = PIN_TO_GPIO[9]; // GPIO id for the AD9833 chip select
 inline constexpr uint8_t PWR_ENABLE_GPIO = PIN_TO_GPIO[1]; // GPIO id for external component enable
 inline constexpr uint8_t PWR_GOOD_GPIO   = PIN_TO_GPIO[2]; // GPIO id for power good detection
 inline constexpr uint8_t BURST_PWM_GPIO  = PIN_TO_GPIO[6]; // GPIO id for the burst control pwm output
@@ -31,7 +31,7 @@ inline constexpr float MAX_AMP_VOLTAGE = 12.0;
 inline constexpr float R_FEEDBACK  = 75000;
 inline constexpr float R_INJECTION = 20000;
 
-// Equation to calculate FBX injection voltage from the desired rail voltage;
+// Equation to calculate FBX injection voltage from the desired rail voltage
 inline constexpr float getFBXVoltage(float railVoltage) {
     return 1.204 - (railVoltage - 1.204 - R_FEEDBACK * 83.3e-6) * R_INJECTION / R_FEEDBACK;
 }
@@ -40,7 +40,7 @@ inline constexpr float getFBXVoltage(float railVoltage) {
 inline uint16_t ServiceUUID = 0x56F8;
 
 // GATT Characteristic UUIDs for each setting
-namespace MutSetUUID {
+namespace SettingUUID {
     enum Type : uint16_t {
         ENABLE          = 0xE65F,
         VOLTAGE         = 0x99A1,

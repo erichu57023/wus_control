@@ -18,7 +18,7 @@ public:
 
     static void onConnect();
     static void onDisconnect();
-    static void onSettingReceived(MutSetUUID::Type key, const uint8_t* data, uint16_t len);
+    static void onSettingReceived(SettingUUID::Type key, const uint8_t* data, uint16_t len);
 
 private:
     static inline StateName currentState{StateName::ADVERTISING};

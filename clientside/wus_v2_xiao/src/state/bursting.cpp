@@ -7,7 +7,7 @@ StateName BurstingState :: getName() {
 }
 
 void BurstingState :: onEnter() {
-    Hardware::setRGBLED(true, true, true); // white
+    Hardware::setRGBLED(false, false, true); // blue
     Hardware::sonicOn();
     BLEManager::writeBurstState(true);
 }

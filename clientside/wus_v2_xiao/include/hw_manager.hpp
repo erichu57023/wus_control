@@ -3,12 +3,11 @@
 #include "external/LTC2630.hpp"
 #include "settings.hpp"
 #include "config.hpp"
-#include <nrf_timer.h>
-#include <nrf_ppi.h>
-#include <nrf_gpiote.h>
-#include <nrf_pwm.h>
+#include <hal/nrf_timer.h>
+#include <hal/nrf_ppi.h>
+#include <hal/nrf_gpiote.h>
+#include <hal/nrf_pwm.h>
 #include <Adafruit_SPIFlash.h>
-#include <flash_devices.h>
 
 // Static hardware interface
 class Hardware {
@@ -32,15 +31,14 @@ public:
 private:
     // Constants
     static inline NRF_EGU_Type* softModule = NRF_EGU0;
-
     static inline NRF_GPIOTE_Type* gpioteModule = NRF_GPIOTE;
 
     static constexpr uint32_t shutdownChannel = 0;
     static inline uint32_t shutdownEvt   = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_SET_0);
     static inline uint32_t wakeUpEvt     = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_CLR_0);
     static constexpr uint32_t ledChannel = 1;
-    static inline uint32_t ledOnTask     = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_SET_1);
-    static inline uint32_t ledOffTask    = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_CLR_1);
+    static inline uint32_t ledOnTask     = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_CLR_1); // Reversed for common-anode LEDs
+    static inline uint32_t ledOffTask    = nrf_gpiote_task_address_get(gpioteModule, NRF_GPIOTE_TASK_SET_1);
 
     static inline NRF_TIMER_Type* stimTimer = NRF_TIMER1;
     static constexpr nrf_timer_cc_channel_t stimOffChannel = NRF_TIMER_CC_CHANNEL0;
@@ -66,19 +64,19 @@ private:
     static etl::vector<uint16_t, MAX_SEQ_LEN> compareSeq;
     static inline bool _initialized = false;
     
-    static void initializeDevice(void);
-    static void initializeBurstSettings(void);
+    static void initializeDevice();
+    static void initializeBurstSettings();
 
-    static void programSimplePWM(void);
-    static void programArbitraryPWM(void);
+    static void programSimplePWM();
+    static void programArbitraryPWM();
 
     static inline Adafruit_FlashTransport_QSPI flashQSPI;
-    // static inline Adafruit_SPIFlash flash{&flashQSPI};
-    static void flashPowerDown(void);
+    //static inline Adafruit_SPIFlash flash{&flashQSPI};
+    static void flashPowerDown();
 };
 
 inline void yield(void) {
-    delay(1000); // Calls vTaskDelay in FreeRTOS to sleep the CPU; can be interrupted
+    sd_app_evt_wait();
 };
 
 extern "C" void TIMER2_IRQHandler(void);

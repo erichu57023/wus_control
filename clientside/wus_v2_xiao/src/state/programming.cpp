@@ -6,12 +6,13 @@ StateName ProgrammingState :: getName() {
     return StateName::PROGRAMMING; 
 }
 
-// Initialize all settings if starting up, otherwise change a particular setting as reported by AdvertisingState
+// Change a particular setting as staged by AdvertisingState
 void ProgrammingState :: onEnter() {
     Hardware::setRGBLED(true, true, false); // yellow
     switch (Settings::stagedUpdate) { 
-        using namespace MutSetUUID;
-        case NONE: 
+        using namespace SettingUUID;
+        case NONE:
+        case ENABLE:
         case TIMEOUT:
             break;
         case VOLTAGE:
@@ -30,7 +31,7 @@ void ProgrammingState :: onEnter() {
             Hardware::programStimTimer();
             break;
     }
-    Settings::stagedUpdate = MutSetUUID::NONE;
+    Settings::stagedUpdate = SettingUUID::NONE;
 }
 
 void ProgrammingState :: onExit() {}

@@ -7,7 +7,6 @@ void LTC2630 :: begin() {
 }
 
 void LTC2630 :: queue(float voltage) {
-    if (voltage > vMax) { return; }
     transferCommand(LTC2630::Command::WRITE, voltsToReg(voltage));
     this->voltageQueued = voltage;
 }
@@ -18,7 +17,6 @@ void LTC2630 :: push(void) {
     this->powered = true;
 }
 void LTC2630 :: push(float voltage) {
-    if (voltage > vMax) { return; }
     transferCommand(LTC2630::Command::WRITE_UPDT, voltsToReg(voltage));
     this->voltageOut = this->voltageQueued = voltage;
     this->powered = true;
@@ -42,9 +40,15 @@ void LTC2630 :: powerDown(void) {
 }
 
 void LTC2630 :: transferCommand(LTC2630::Command cmd, uint16_t data) {
+    data <<= (16 - static_cast<uint8_t>(bitWidth)); // Shift data into MSB
+    uint8_t bufBigEndian[3] = {
+        static_cast<uint8_t>(cmd),           // Transfer command byte
+        static_cast<uint8_t>((data & 0xFF00) >> 8),     // MSBs first
+        static_cast<uint8_t>(data & 0x00FF)  // LSBs next
+	};
     SPI.beginTransaction(spiSettings);
     nrf_gpio_pin_clear(this->csGPIO); // Chip select
-    (void) SPI.transfer(static_cast<uint8_t>(cmd));                       // Transfer command byte
-    (void) SPI.transfer16(data << (16 - static_cast<uint8_t>(bitWidth))); // Shift data into MSB and transfer
+    SPI.transfer(bufBigEndian, 3);
     nrf_gpio_pin_set(this->csGPIO);   // Chip deselect
+    SPI.endTransaction();
 }

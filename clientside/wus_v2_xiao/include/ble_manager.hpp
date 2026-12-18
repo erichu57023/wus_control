@@ -21,8 +21,8 @@ class BLEManager {
         static inline uint16_t _connHandle = 0;
 
         static inline AdafruitBluefruit& bf = Bluefruit;
-        static inline BLEService constSetServ, mutSetServ;
-        static inline etl::unordered_map<uint16_t, BLECharacteristic, 9> mutChars;
+        static inline BLEService settingServ;
+        static inline etl::unordered_map<uint16_t, BLECharacteristic, 9> settingChars;
         static inline BLEDis bledis;
 
         static void addSettingChar(uint16_t uuid, const char* desc);

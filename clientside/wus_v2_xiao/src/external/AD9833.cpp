@@ -2,11 +2,13 @@
 // Bill Williams <wlwilliams1952@gmail.com, github/BillWilliams1952>
 
 #include "external/AD9833.hpp"
+#include <hal/nrf_gpio.h>
 
 void AD9833 :: begin() {
 	SPI.begin();
     nrf_gpio_cfg_output(this->csGPIO); // Configure CS pin as output
     nrf_gpio_pin_set(this->csGPIO);    // Default HIGH
+	delay(50);
 	disableOutput();
 }
 
@@ -21,8 +23,7 @@ void AD9833 :: set(Waveform waveType, float freqHz, float phaseDegrees,
 
 void AD9833 :: setFrequency(float freqHz, Register freqReg) {
 	// Limit valid values to Nyquist frequency
-	float freqHalf = freqHz / 2;
-	freqHz = constrain(freqHz, 0.0, freqHalf);
+	freqHz = constrain(freqHz, 0.0, this->refFreq / 2);
 
 	// Save frequency to instance
 	uint32_t* freqRegPtr;
@@ -34,7 +35,7 @@ void AD9833 :: setFrequency(float freqHz, Register freqReg) {
 	} else {
 		this->freq1 = freqHz;
 		freqRegPtr = &this->freqReg1;
-		targetRegSelector = 2 << 14;	// MSBs = 10XX
+		targetRegSelector = 1 << 15;	// MSBs = 10XX
 	}
 
 	// Calculate frequency word as a 28-bit value
@@ -46,21 +47,30 @@ void AD9833 :: setFrequency(float freqHz, Register freqReg) {
 	*freqRegPtr = freqWord; // Save register value to instance
 
 	// Send update commands
-	bool coarse = upper14Former == upper14;
-	bool fine = lower14Former == lower14;
+	bool coarse = upper14Former != upper14;
+	bool fine = lower14Former != lower14;
 	if (coarse && fine) {
 		// Set both halves of the register
-		transfer(this->control | (1 < 13));  	// MSBs = 001X
-		transfer(lower14 |= targetRegSelector);
-		transfer(upper14 |= targetRegSelector);
+		uint16_t txQueue[3] = {
+			static_cast<uint16_t>(this->control | (1 << 13)),  // MSBs = 001X
+			static_cast<uint16_t>(lower14 | targetRegSelector),
+			static_cast<uint16_t>(upper14 | targetRegSelector)
+		};
+		transfer(txQueue, 3);
 	} else if (fine) {
-		// Set lower half
-		transfer(this->control);				// MSBs = 0000
-		transfer(lower14 |= targetRegSelector);
+		// Set lower half only
+		uint16_t txQueue[3] = {
+			this->control,				// MSBs = 0000
+			static_cast<uint16_t>(lower14 | targetRegSelector)
+		};
+		transfer(txQueue, 2);				
 	} else if (coarse) {
-		// Set upper half
-		transfer(this->control | (1 < 12));		// MSBs = 0001
-		transfer(upper14 |= targetRegSelector);
+		// Set upper half only
+		uint16_t txQueue[3] = {
+			static_cast<uint16_t>(this->control | (1 << 12)),  // MSBs = 0001
+			static_cast<uint16_t>(upper14 | targetRegSelector)
+		};
+		transfer(txQueue, 2);
 	}
 }
 
@@ -107,6 +117,13 @@ void AD9833 :: setWaveform(Waveform waveType) {
 			this->control |= 0b100000; // OPBITEN: 1, DIV2: 0, MODE: 0
 			break;
 	}
+	transfer(this->control);
+}
+
+void AD9833 :: setOutputSource(Register freqReg, Register phaseReg) {
+	uint16_t regSelect = (static_cast<uint16_t>(freqReg) << 11) + (static_cast<uint16_t>(phaseReg) << 10);
+	this->control = (this->control & ~(0x0C00)) | regSelect;
+	transfer(this->control);
 }
 
 
@@ -115,12 +132,6 @@ float AD9833 :: getFrequency(Register reg) {
 }
 float AD9833 :: getPhase(Register reg) {
 	return static_cast<bool>(reg) ? this->phase1 : this->phase0;
-}
-
-
-void AD9833 :: setOutputSource(Register freqReg, Register phaseReg) {
-	uint16_t regSelect = (static_cast<uint16_t>(freqReg) << 11) + (static_cast<uint16_t>(phaseReg) << 10);
-	this->control = (this->control & ~(0x0C00)) | regSelect;
 }
 
 
@@ -153,10 +164,24 @@ void AD9833 :: disableInternalClock() {
 	transfer(this->control);
 }
 
-
 void AD9833 :: transfer(uint16_t data) {
+	transfer(&data, 1);
+}
+
+void AD9833 :: transfer(uint16_t* dataQueue, size_t len) {
+	// Convert data to a buffer for quicker transfer
+	uint8_t bufBigEndian[len * 2];
+	for (uint8_t i = 0; i < len; i++) {
+		bufBigEndian[i * 2] 	= dataQueue[i] >> 8;	 // MSBs first
+		bufBigEndian[i * 2 + 1] = dataQueue[i] & 0x00FF; // LSBs next
+	}
+	transfer(bufBigEndian, len * 2);
+}
+
+void AD9833 :: transfer(uint8_t* dataBuf, size_t len) {
 	SPI.beginTransaction(this->spiSettings);
 	nrf_gpio_pin_clear(csGPIO);	// Chip select
-	(void) SPI.transfer16(data);
+	SPI.transfer(dataBuf, len);
 	nrf_gpio_pin_set(csGPIO);	// Chip deselect
+	SPI.endTransaction();
 }

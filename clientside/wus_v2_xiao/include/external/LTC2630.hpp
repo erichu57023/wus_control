@@ -1,10 +1,11 @@
 #pragma once
-#include <nrf_gpio.h>
 #include <SPI.h>
 
 enum class BitWidth   : uint8_t {BW12 = 12, BW10 = 10, BW8 = 8};
 enum class VoltModel  : bool    {L = false, H = true};
 enum class ResetLevel : bool    {ZERO = false, MID = true};
+
+constexpr uint32_t LTC2630_SPI_CLK_HZ = 8000000;
 
 class LTC2630 {
 public:
@@ -48,10 +49,11 @@ private:
     void transferCommand(LTC2630::Command cmd, uint16_t data = 0);
 
     constexpr uint16_t voltsToReg(float voltage) {
+        voltage = constrain(voltage, 0, vMax);
         uint16_t maxRegPlus1 = 1 << static_cast<uint8_t>(bitWidth);
         uint16_t regValue = round(voltage / vMax * maxRegPlus1);
         return constrain(regValue, 0, maxRegPlus1 - 1);
     }
 
-    static inline SPISettings spiSettings{16000000, MSBFIRST, SPI_MODE0};  
+    static inline SPISettings spiSettings{LTC2630_SPI_CLK_HZ, MSBFIRST, SPI_MODE0};  
 };
